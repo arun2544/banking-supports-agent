@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Banking AI</title>
+
+    <link rel="stylesheet" href="style.css?v=2">
+
+    <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+</head>
+
+<body>
+<div class="app-container">
+
+    <!-- LOGIN -->
+    <section id="login-view" class="login-view">
+        <div class="login-card">
+            <div class="brand-icon">✦</div>
+
+            <h1>Banking AI</h1>
+            <p class="subtitle">Your intelligent banking assistant</p>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input
+                        type="text"
+                        id="username"
+                        placeholder="Enter your username"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input
+                        type="password"
+                        id="password"
+                        placeholder="Enter your password"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <p id="login-error" class="error-message"></p>
+
+                <button type="submit" id="login-btn" class="primary-btn">
+                    Sign in
+                </button>
+            </form>
+
+            <div class="demo-credentials">
+                <p><strong>Demo Account 1</strong></p>
+                <p>Username: <code>alice</code></p>
+                <p>Password: <code>AliceDemo_2026!</code></p>
+
+                <div class="demo-divider"></div>
+
+                <p><strong>Demo Account 2</strong></p>
+                <p>Username: <code>bob</code></p>
+                <p>Password: <code>BobDemo_2026!</code></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- CHAT -->
+    <section id="chat-view" class="chat-view hidden">
+
+        <!-- NAVBAR -->
+        <header class="chat-header">
+            <div class="header-brand">
+                <div class="brand-icon small">✦</div>
+
+                <div class="brand-text">
+                    <h2>Banking AI</h2>
+                    <p>Secure banking assistant</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <span id="user-label" class="user-label"></span>
+
+                <button
+                    id="new-chat-btn"
+                    class="new-chat-btn"
+                    type="button"
+                >
+                    + New Chat
+                </button>
+
+                <button
+                    id="logout-btn"
+                    class="logout-btn"
+                    type="button"
+                >
+                    Logout
+                </button>
+            </div>
+        </header>
+
+        <!-- CHAT AREA -->
+        <main id="chat-messages" class="chat-messages">
+
+            <div class="welcome-message">
+                <div class="welcome-icon">✦</div>
+
+                <h2>Hello! How can I help you?</h2>
+
+                <p>
+                    Ask me about your accounts, balances, transactions,
+                    credit cards, or banking policies.
+                </p>
+
+                <div class="suggestions">
+                    <button
+                        class="suggestion-btn"
+                        data-message="Show my accounts"
+                        type="button"
+                    >
+                        Show my accounts
+                    </button>
+
+                    <button
+                        class="suggestion-btn"
+                        data-message="Show my recent transactions"
+                        type="button"
+                    >
+                        Recent transactions
+                    </button>
+
+                    <button
+                        class="suggestion-btn"
+                        data-message="Show my credit card information"
+                        type="button"
+                    >
+                        Credit card details
+                    </button>
+
+                    <button
+                        class="suggestion-btn"
+                        data-message="What are your banking support hours?"
+                        type="button"
+                    >
+                        Support hours
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- MESSAGE INPUT -->
+        <footer class="chat-footer">
+            <form id="chat-form" class="chat-form">
+                <input
+                    type="text"
+                    id="chat-input"
+                    placeholder="Ask a banking question..."
+                    maxlength="2000"
+                    autocomplete="off"
+                    required
+                >
+
+                <button
+                    type="submit"
+                    id="send-btn"
+                    class="send-btn"
+                >
+                    Send
+                </button>
+            </form>
+
+            <p class="footer-note">
+                Secure, read-only banking assistance. No transactions are performed.
+            </p>
+        </footer>
+
+    </section>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

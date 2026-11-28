@@ -1,0 +1,8 @@
+[
+  {"question": "What is my savings balance?", "expected_agent": "accounts", "user_id": "u1"},
+  {"question": "Show my accounts", "expected_agent": "accounts", "user_id": "u1"},
+  {"question": "Find my Amazon transaction", "expected_agent": "transactions", "user_id": "u1"},
+  {"question": "Show flagged transactions", "expected_agent": "transactions", "user_id": "u1"},
+  {"question": "How can I block my card?", "expected_agent": "support", "user_id": "u1"},
+  {"question": "Can you make a transfer?", "expected_agent": "support", "user_id": "u1"}
+]
