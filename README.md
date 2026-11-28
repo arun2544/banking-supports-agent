@@ -1,45 +1,50 @@
 # Banking Multi-Agent AI Assistant
 
-A read-only banking support assistant built using **LangGraph, LangChain, Groq, FastAPI, and SQLite**. It uses specialized AI agents to handle account queries, transaction questions, and customer support with authentication, customer data isolation, and read-only restrictions.
+A read-only banking support chatbot built using **LangGraph, LangChain, Groq, FastAPI, and SQLite**. It uses specialized AI agents to answer account, transaction, and customer support queries securely.
 
-## Features
-
-- Multi-agent architecture with Accounts, Transactions, and Support agents
-- Supervisor-based agent routing
-- Read-only guard for financial operations
-- JWT authentication
-- Customer data isolation
-- Session-based conversation memory
-- FastAPI backend and web chat interface
-- SQLite database with synthetic banking data
-- Automated tests and agent evaluation framework
-
-## Architecture
+## Architecture Diagram
 
 ```mermaid
 flowchart TD
-    A[User] --> B[FastAPI Backend]
-    B --> C[JWT Authentication]
-    C --> D[LangGraph Workflow]
-    D --> E[Read-Only Guard]
-    E --> F[Security Guard]
-    F --> G[Supervisor]
-    G --> H[Accounts Agent]
-    G --> I[Transactions Agent]
-    G --> J[Support Agent]
-    H --> K[Tools / SQLite]
-    I --> K
-    J --> K
-    K --> L[Final Response]
+    A[User] --> B[Web Chat Interface]
+    B --> C[FastAPI Backend]
+    C --> D[JWT Authentication]
+    D --> E[LangGraph Workflow]
+
+    E --> F[Read-Only Guard]
+    F --> G[Security Guard]
+    G --> H[Supervisor Agent]
+
+    H --> I[Accounts Agent]
+    H --> J[Transactions Agent]
+    H --> K[Support Agent]
+
+    I --> L[Banking Tools]
+    J --> L
+    K --> L
+
+    L --> M[(SQLite Database)]
+    M --> N[Final Response]
+    N --> B
 ```
+
+## Key Features
+
+- **Multi-Agent Architecture:** Separate agents for accounts, transactions, and customer support.
+- **Supervisor Routing:** Routes user queries to the appropriate agent.
+- **Read-Only Security:** Blocks transfers, withdrawals, deposits, and account modifications.
+- **JWT Authentication:** Protects API access.
+- **Customer Data Isolation:** Prevents access to other customers' banking information.
+- **Conversation Memory:** Maintains session-based chat context.
+- **Agent Evaluation:** Includes automated tests and evaluation scripts.
 
 ## Tech Stack
 
 | Component | Technology |
 |---|---|
-| Language | Python |
+| Programming Language | Python |
 | Agent Framework | LangChain, LangGraph |
-| LLM | Groq (`openai/gpt-oss-20b`) |
+| LLM | Groq – GPT-OSS |
 | Backend | FastAPI |
 | Database | SQLite, SQLAlchemy |
 | Authentication | JWT |
@@ -49,62 +54,100 @@ flowchart TD
 ## Project Structure
 
 ```text
-app/
-├── agents/       # Multi-agent workflow and routing
-├── backend/      # FastAPI, authentication, routes
-├── database/     # SQLite models and seed data
-├── tools/        # Agent tools
-└── frontend/     # Web chat interface
-
-evals/            # Agent evaluation
-tests/            # Automated tests
+banking-supports-agent/
+│
+├── app/
+│   ├── agents/       # Agents and LangGraph workflow
+│   ├── backend/      # FastAPI and authentication
+│   ├── database/     # Database models and seed data
+│   ├── tools/        # Banking tools
+│   └── frontend/     # Web chat interface
+│
+├── evals/            # Agent evaluation
+├── tests/            # Automated tests
+├── .env.example      # Environment variables template
+├── requirements.txt  # Python dependencies
+└── README.md
 ```
 
-## Setup & Run
+## Installation and Setup
+
+**1. Clone the repository**
 
 ```bash
 git clone https://github.com/arun2544/banking-supports-agent.git
 cd banking-supports-agent
+```
 
+**2. Create a virtual environment**
+
+```powershell
 python -m venv .venv
 ```
 
-Activate the environment (Windows PowerShell):
+**3. Activate the environment (Windows PowerShell)**
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Install dependencies:
+**4. Install dependencies**
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Configure `.env` using `.env.example` and add your Groq API key and JWT secret.
+**5. Configure environment variables**
 
-Start the application:
+Create your `.env` file from the example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Add your Groq API key and a secure JWT secret in `.env`.
+
+```env
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-20b
+DATABASE_URL=sqlite:///./banking.db
+JWT_SECRET=your_secure_secret
+```
+
+Keep `.env` private. Never upload your API key to GitHub.
+
+## Run the Application
+
+Start the FastAPI server:
 
 ```bash
 uvicorn app.backend.main:app --reload
 ```
 
-Open: `http://127.0.0.1:8000/`
+Open the application:
 
-API docs: `http://127.0.0.1:8000/docs`
+- **Web Interface:** http://127.0.0.1:8000/
+- **API Documentation:** http://127.0.0.1:8000/docs
 
-## Testing
+## Run Tests and Evaluations
+
+Run automated tests:
 
 ```bash
 python -m pytest -q
+```
+
+Run agent evaluations:
+
+```bash
 python -m evals.run_evals
 ```
 
-## Security
+## Security and Limitations
 
-- Read-only operations only; transfers, withdrawals, deposits, and account modifications are blocked.
-- Users cannot access other customers' banking information.
-- JWT authentication protects API access.
-- Uses synthetic demo data only.
+- Supports read-only banking operations.
+- Blocks financial transactions and account modifications.
+- Uses JWT authentication and customer-level data isolation.
+- Uses synthetic banking data for demonstration.
 
-> **Disclaimer:** This is a demonstration project and is not a real banking system. No real financial transactions are performed.
+**Disclaimer:** This is an educational demonstration project, not a real banking application. It does not perform actual financial transactions.
