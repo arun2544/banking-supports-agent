@@ -125,7 +125,11 @@ Open the application:
 - **API Documentation:** http://127.0.0.1:8000/docs
 
 - cd "$HOME\Downloads\banking-supports-agent"
+
+- 
 .\.venv\Scripts\Activate.ps1
+
+
 uvicorn app.backend.main:app --port 8001
 
 ## Run Tests and Evaluations
