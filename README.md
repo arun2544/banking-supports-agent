@@ -8,19 +8,24 @@ A read-only banking support chatbot built using **LangGraph, LangChain, Groq, Fa
 flowchart TD
     A["User"] --> B["FastAPI + JWT"]
     B --> C["LangGraph Workflow"]
-    C --> D["Security Guards"]
-    D --> E["Supervisor Agent"]
 
-    E --> F["Accounts Agent"]
-    E --> G["Transactions Agent"]
-    E --> H["Support Agent"]
+    C <--> D["Memory"]
+    C --> E["Security Guards"]
+    E --> F["Supervisor Agent"]
 
-    F --> I[("SQLite Database")]
-    G --> I
-    H --> I
+    F --> G["Accounts Agent"]
+    F --> H["Transactions Agent"]
+    F --> I["Support Agent"]
 
-    I --> J["LangGraph Workflow"]
-    J --> K["Final Response"]
+    G --> J[("SQLite Database")]
+    H --> J
+    I --> J
+
+    G --> C
+    H --> C
+    I --> C
+
+    C --> K["Final Response"]
     K --> A
 ```
 
@@ -28,10 +33,10 @@ flowchart TD
 
 - **Multi-Agent Architecture:** Separate agents for accounts, transactions, and customer support.
 - **Supervisor Routing:** Routes user queries to the appropriate specialist agent.
+- **Memory:** Maintains conversation context across messages within a session.
 - **Read-Only Security:** Blocks transfers, withdrawals, deposits, and account modifications.
 - **JWT Authentication:** Protects API access.
 - **Customer Data Isolation:** Prevents access to other customers' banking information.
-- **Conversation Memory:** Maintains session-based chat context.
 - **Agent Evaluation:** Includes automated tests and evaluation scripts.
 
 ## Tech Stack
@@ -44,6 +49,7 @@ flowchart TD
 | Backend | FastAPI |
 | Database | SQLite, SQLAlchemy |
 | Authentication | JWT |
+| Memory | Session-based conversation memory |
 | Frontend | HTML, CSS, JavaScript |
 | Testing | Pytest |
 
@@ -53,12 +59,42 @@ flowchart TD
 banking-supports-agent/
 │
 ├── agent/             # Specialized agents and LangGraph workflow
+│   ├── accounts_agent.py
+│   ├── transactions_agent.py
+│   ├── support_agent.py
+│   ├── supervisor.py
+│   ├── graph.py
+│   ├── state.py
+│   └── context.py
+│
 ├── backend/           # FastAPI routes, authentication, schemas
+│   ├── main.py
+│   ├── routes.py
+│   ├── auth.py
+│   └── schemas.py
+│
 ├── core/              # Configuration and LLM setup
+│   ├── config.py
+│   └── llm.py
+│
 ├── database/          # Database connection, models, seed data
-├── memory/            # Short-term conversation memory
+│   ├── db.py
+│   ├── models.py
+│   └── seed.py
+│
+├── memory/            # Conversation memory
+│   └── short_term.py
+│
 ├── tools/             # Banking tools
+│   ├── accounts_tools.py
+│   ├── transactions_tools.py
+│   └── customer_tools.py
+│
 ├── frontend/          # Web chat interface
+│   ├── index.html
+│   ├── script.js
+│   └── style.css
+│
 ├── evals/             # Agent evaluation scripts
 ├── tests/             # Automated tests
 │
@@ -113,4 +149,42 @@ DATABASE_URL=sqlite:///./banking.db
 JWT_SECRET=your_secure_secret
 ```
 
-Keep `.env
+Keep `.env` private. Never upload your API key or other secrets to GitHub.
+
+## Run the Application
+
+Start the FastAPI server from the project root:
+
+```powershell
+python -m uvicorn backend.main:app --reload --port 8001
+```
+
+Open the application:
+
+- **Web Interface:** http://127.0.0.1:8001/
+- **API Documentation:** http://127.0.0.1:8001/docs
+- **Health Check:** http://127.0.0.1:8001/health
+
+## Run Tests and Evaluations
+
+Run automated tests:
+
+```bash
+python -m pytest -q
+```
+
+Run agent evaluations:
+
+```bash
+python -m evals.run_evals
+```
+
+## Security and Limitations
+
+- Supports read-only banking operations.
+- Blocks financial transactions and account modifications.
+- Uses JWT authentication and customer-level data isolation.
+- Uses synthetic banking data for demonstration.
+- Does not connect to real banking systems or process actual financial transactions.
+
+**Disclaimer:** This is an educational demonstration project, not a real banking application.
