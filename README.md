@@ -13,7 +13,7 @@ flowchart TB
     subgraph Orchestration
         B --> C[LangGraph Workflow]
         C <--> D[Memory]
-        C --> E[Security Guards]
+        C --> E[Security Guardrails]
         E --> F[Supervisor Agent]
     end
 
@@ -23,9 +23,15 @@ flowchart TB
         F --> I[Support Agent]
     end
 
-    G --> J[(SQLite Database)]
-    H --> J
-    I --> J
+    subgraph Tools
+        G --> J[Accounts Tools]
+        H --> K[Transactions Tools]
+        I --> L[Customer Tools]
+    end
+
+    J --> M[(SQLite Database)]
+    K --> M
+    L --> M
 ```
 
 ## Key Features
@@ -37,6 +43,7 @@ flowchart TB
 - **Security Guardrails:** Prevents unauthorized access and unsupported banking operations.
 - **Read-Only Operations:** Allows users to check account details and transaction history without modifying banking data.
 - **Suspicious Transaction Detection:** Identifies potentially suspicious transactions.
+- **Tool-Based Interaction:** Specialized tools retrieve account, transaction, and customer information from SQLite.
 - **REST API:** Built with FastAPI.
 
 ## Tech Stack
