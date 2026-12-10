@@ -1,3 +1,4 @@
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -11,13 +12,11 @@ from app.database.seed import seed_database
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize database when the application starts
+    # Initialize database
     init_db()
     seed_database()
 
     yield
-
-    # Application shutdown (nothing to clean up currently)
 
 
 app = FastAPI(
@@ -25,12 +24,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# API routes
+# Register API routes
 app.include_router(router)
 
-# Serve frontend files
+# Frontend directory
 frontend_path = Path(__file__).resolve().parent.parent / "frontend"
 
+# Serve frontend
 app.mount(
     "/",
     StaticFiles(directory=frontend_path, html=True),

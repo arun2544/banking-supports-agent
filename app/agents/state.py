@@ -7,4 +7,9 @@ class BankingState(TypedDict):
     question: str
     agent: str
     answer: str
+
+    # Latest conversation messages
     history: list[dict]
+
+    # Summary of older conversation messages
+    summary: str

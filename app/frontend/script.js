@@ -1,6 +1,5 @@
 
 const API_URL = "";
-
 // DOM elements
 const loginView = document.getElementById("login-view");
 const chatView = document.getElementById("chat-view");
@@ -27,13 +26,31 @@ let currentUsername = sessionStorage.getItem("banking_username");
 // Conversation session
 let sessionId = sessionStorage.getItem("banking_session_id");
 
+// ========================================
+// API RESPONSE HANDLING
+// ========================================
+
+async function parseResponse(response) {
+    const contentType = response.headers.get("content-type") || "";
+
+    if (!contentType.includes("application/json")) {
+        const responseText = await response.text();
+
+        throw new Error(
+            `Expected JSON but received ${contentType || "unknown content type"}. ` +
+            `Check API URL and endpoint. Response: ${responseText.slice(0, 150)}`
+        );
+    }
+
+    return await response.json();
+}
+
 
 // ========================================
 // SESSION ID
 // ========================================
 
 function createSessionId() {
-
     if (window.crypto && crypto.randomUUID) {
         return crypto.randomUUID();
     }
@@ -46,9 +63,7 @@ function createSessionId() {
     );
 }
 
-
 function startNewSession() {
-
     sessionId = createSessionId();
 
     sessionStorage.setItem(
@@ -63,10 +78,8 @@ function startNewSession() {
 // ========================================
 
 function getWelcomeHTML() {
-
     return `
         <div class="welcome-message">
-
             <div class="welcome-icon">✦</div>
 
             <h2>Hello! How can I help you?</h2>
@@ -111,16 +124,12 @@ function getWelcomeHTML() {
                 </button>
 
             </div>
-
         </div>
     `;
 }
 
-
 function showWelcomeScreen() {
-
     chatMessages.innerHTML = getWelcomeHTML();
-
     chatMessages.scrollTop = 0;
 }
 
@@ -134,19 +143,14 @@ function renderMessageContent(
     text,
     isAssistant = false
 ) {
-
     if (
         isAssistant &&
         window.marked &&
         window.DOMPurify
     ) {
-
         const html = marked.parse(text);
-
         element.innerHTML = DOMPurify.sanitize(html);
-
     } else {
-
         element.textContent = text;
     }
 }
@@ -157,19 +161,15 @@ function renderMessageContent(
 // ========================================
 
 function showLogin() {
-
     loginView.classList.remove("hidden");
     chatView.classList.add("hidden");
 }
 
-
 function showChat() {
-
     loginView.classList.add("hidden");
     chatView.classList.remove("hidden");
 
     userLabel.textContent = currentUsername || "User";
-
     chatInput.focus();
 }
 
@@ -179,7 +179,6 @@ function showChat() {
 // ========================================
 
 loginForm.addEventListener("submit", async (event) => {
-
     event.preventDefault();
 
     loginError.textContent = "";
@@ -191,9 +190,7 @@ loginForm.addEventListener("submit", async (event) => {
     const password = passwordInput.value;
 
     try {
-
         const response = await fetch(`${API_URL}/login`, {
-
             method: "POST",
 
             headers: {
@@ -206,10 +203,14 @@ loginForm.addEventListener("submit", async (event) => {
             })
         });
 
-        const data = await response.json();
+        const data = await parseResponse(response);
 
         if (!response.ok) {
             throw new Error(data.detail || "Login failed");
+        }
+
+        if (!data.access_token) {
+            throw new Error("Authentication token missing from response");
         }
 
         // Store authentication information
@@ -219,24 +220,25 @@ loginForm.addEventListener("submit", async (event) => {
         sessionStorage.setItem("banking_token", token);
         sessionStorage.setItem("banking_username", currentUsername);
 
-        // Start a fresh conversation after login
+        // Start a fresh conversation
         startNewSession();
 
         // Clear password
         passwordInput.value = "";
         loginForm.reset();
 
-        // Display fresh welcome screen
+        // Show welcome screen
         showWelcomeScreen();
-
         showChat();
 
     } catch (error) {
+        console.error("Login error:", error);
 
-        loginError.textContent = error.message;
+        loginError.textContent = error.message.includes("Failed to fetch")
+            ? "Cannot connect to the backend. Check that FastAPI is running on port 8001."
+            : error.message;
 
     } finally {
-
         loginBtn.disabled = false;
         loginBtn.textContent = "Sign in";
     }
@@ -248,7 +250,6 @@ loginForm.addEventListener("submit", async (event) => {
 // ========================================
 
 function addMessage(text, sender) {
-
     const messageDiv = document.createElement("div");
 
     messageDiv.className = `message ${sender}`;
@@ -264,7 +265,6 @@ function addMessage(text, sender) {
     );
 
     messageDiv.appendChild(contentDiv);
-
     chatMessages.appendChild(messageDiv);
 
     chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -278,18 +278,16 @@ function addMessage(text, sender) {
 // ========================================
 
 async function sendMessage(message) {
-
     if (!token) {
         logout();
         return;
     }
 
-    // Ensure a conversation session exists
     if (!sessionId) {
         startNewSession();
     }
 
-    // Remove welcome screen when conversation starts
+    // Remove welcome screen
     const welcomeScreen = chatMessages.querySelector(
         ".welcome-message"
     );
@@ -306,46 +304,38 @@ async function sendMessage(message) {
     sendBtn.disabled = true;
     sendBtn.textContent = "...";
 
-    // Loading message
     const loadingMessage = addMessage(
         "Thinking...",
         "assistant"
     );
 
     try {
-
         const response = await fetch(`${API_URL}/chat`, {
-
             method: "POST",
 
             headers: {
-
                 "Content-Type": "application/json",
-
                 "Authorization": `Bearer ${token}`
             },
 
-            // User identity comes from the authenticated JWT
             body: JSON.stringify({
                 message: message,
                 session_id: sessionId
             })
         });
 
-        const data = await response.json();
+        const data = await parseResponse(response);
 
         if (response.status === 401) {
             throw new Error("SESSION_EXPIRED");
         }
 
         if (!response.ok) {
-
             throw new Error(
                 data.detail || "Unable to get response"
             );
         }
 
-        // Render assistant response
         renderMessageContent(
             loadingMessage.querySelector(".message-content"),
             data.answer,
@@ -355,9 +345,9 @@ async function sendMessage(message) {
         chatMessages.scrollTop = chatMessages.scrollHeight;
 
     } catch (error) {
+        console.error("Chat error:", error);
 
         if (error.message === "SESSION_EXPIRED") {
-
             logout();
 
             loginError.textContent =
@@ -368,11 +358,11 @@ async function sendMessage(message) {
 
         loadingMessage.querySelector(
             ".message-content"
-        ).textContent =
-            "Sorry, something went wrong. Please try again.";
+        ).textContent = error.message.includes("Failed to fetch")
+            ? "Cannot connect to the backend. Check your connection."
+            : "Sorry, something went wrong. Please try again.";
 
     } finally {
-
         sendBtn.disabled = false;
         sendBtn.textContent = "Send";
 
@@ -386,7 +376,6 @@ async function sendMessage(message) {
 // ========================================
 
 chatForm.addEventListener("submit", (event) => {
-
     event.preventDefault();
 
     const message = chatInput.value.trim();
@@ -403,10 +392,7 @@ chatForm.addEventListener("submit", (event) => {
 // SUGGESTED QUESTIONS
 // ========================================
 
-// Delegated listener so suggestions work
-// even after the welcome screen is recreated.
 chatMessages.addEventListener("click", (event) => {
-
     const button = event.target.closest(".suggestion-btn");
 
     if (!button) {
@@ -426,7 +412,6 @@ chatMessages.addEventListener("click", (event) => {
 // ========================================
 
 newChatBtn.addEventListener("click", () => {
-
     if (!token) {
         logout();
         return;
@@ -435,13 +420,10 @@ newChatBtn.addEventListener("click", () => {
     // Create a new isolated memory session
     startNewSession();
 
-    // Clear previous conversation from the UI
+    // Reset UI
     showWelcomeScreen();
 
-    // Clear input
     chatInput.value = "";
-
-    // Keep the user logged in
     chatInput.focus();
 });
 
@@ -451,17 +433,14 @@ newChatBtn.addEventListener("click", () => {
 // ========================================
 
 function logout() {
-
     token = null;
     currentUsername = null;
     sessionId = null;
 
-    // Remove authentication and conversation session
     sessionStorage.removeItem("banking_token");
     sessionStorage.removeItem("banking_username");
     sessionStorage.removeItem("banking_session_id");
 
-    // Clear chat UI
     chatMessages.innerHTML = "";
 
     chatInput.value = "";
@@ -471,7 +450,6 @@ function logout() {
     showLogin();
 }
 
-
 logoutBtn.addEventListener("click", logout);
 
 
@@ -480,8 +458,6 @@ logoutBtn.addEventListener("click", logout);
 // ========================================
 
 if (token && currentUsername) {
-
-    // Restore browser session
     if (!sessionId) {
         startNewSession();
     }
@@ -489,6 +465,5 @@ if (token && currentUsername) {
     showChat();
 
 } else {
-
     showLogin();
 }
