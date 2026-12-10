@@ -1,6 +1,6 @@
 from sqlalchemy import select
-from app.database.db import SessionLocal
-from app.database.models import Customer, Account, Card, Transaction
+from database.db import SessionLocal
+from database.models import Customer, Account, Card, Transaction
 
 def seed_database():
     with SessionLocal() as db:

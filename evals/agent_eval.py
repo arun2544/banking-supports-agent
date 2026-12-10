@@ -1,6 +1,6 @@
 
 import time
-from app.agents.graph import chat
+from agent.graph import chat
 
 
 EVAL_CASES = [

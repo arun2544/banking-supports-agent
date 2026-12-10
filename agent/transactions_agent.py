@@ -1,8 +1,8 @@
 from langchain.agents import create_agent
 
-from app.llm import llm
-from app.agents.context import BankingContext
-from app.tools.transactions_tools import (
+from core.llm import llm
+from agent.context import BankingContext
+from tools.transactions_tools import (
     get_recent_transactions,
     search_transactions,
     get_flagged_transactions,

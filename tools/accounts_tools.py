@@ -1,9 +1,9 @@
 from langchain.tools import tool, ToolRuntime
 from sqlalchemy import select
 
-from app.database.db import SessionLocal
-from app.database.models import Account, Card
-from app.agents.context import BankingContext
+from database.db import SessionLocal
+from database.models import Account, Card
+from agent.context import BankingContext
 
 
 @tool

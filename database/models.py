@@ -1,6 +1,6 @@
 from sqlalchemy import String, Float, Boolean, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
-from app.database.db import Base
+from database.db import Base
 
 class Customer(Base):
     __tablename__ = "customers"

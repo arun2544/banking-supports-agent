@@ -1,5 +1,5 @@
-from app.agents.supervisor import route_question
-from app.agents.graph import detect_cross_customer_request
+from agent.supervisor import route_question
+from agent.graph import detect_cross_customer_request
 
 
 def test_routing_cases():

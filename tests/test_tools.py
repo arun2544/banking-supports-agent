@@ -1,16 +1,16 @@
-from app.tools.accounts_tools import (
+from tools.accounts_tools import (
     list_accounts,
     get_balance,
     get_card_info,
 )
 
-from app.tools.transactions_tools import (
+from tools.transactions_tools import (
     get_recent_transactions,
     search_transactions,
     get_flagged_transactions,
 )
 
-from app.tools.customer_tools import get_customer_info
+from tools.customer_tools import get_customer_info
 
 
 def test_tools_do_not_expose_user_id_to_llm():

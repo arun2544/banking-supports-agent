@@ -1,20 +1,20 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.backend.schemas import (
+from backend.schemas import (
     LoginRequest,
     TokenResponse,
     ChatRequest,
     ChatResponse,
 )
 
-from app.backend.auth import (
+from backend.auth import (
     authenticate_user,
     create_access_token,
     get_current_user,
 )
 
-from app.agents.graph import chat
+from agent.graph import chat
 
 
 router = APIRouter()

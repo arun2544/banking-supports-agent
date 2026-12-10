@@ -1,4 +1,4 @@
-from app.agents.graph import chat
+from agent.graph import chat
 
 
 def test_alice_cannot_access_bob_data():

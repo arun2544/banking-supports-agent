@@ -5,9 +5,9 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.backend.routes import router
-from app.database.db import init_db
-from app.database.seed import seed_database
+from backend.routes import router
+from database.db import init_db
+from database.seed import seed_database
 
 
 @asynccontextmanager

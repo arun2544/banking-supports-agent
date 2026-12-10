@@ -1,8 +1,8 @@
 from langchain.agents import create_agent
 
-from app.llm import llm
-from app.agents.context import BankingContext
-from app.tools.customer_tools import (
+from core.llm import llm
+from agent.context import BankingContext
+from tools.customer_tools import (
     get_customer_info,
     search_faq,
     get_banking_policy,

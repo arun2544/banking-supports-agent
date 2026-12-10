@@ -3,15 +3,15 @@ import re
 
 from langgraph.graph import StateGraph, START, END
 
-from app.agents.state import BankingState
-from app.agents.context import BankingContext
-from app.agents.supervisor import route_question
+from agent.state import BankingState
+from agent.context import BankingContext
+from agent.supervisor import route_question
 
-from app.agents.accounts_agent import accounts_agent
-from app.agents.transactions_agent import transactions_agent
-from app.agents.support_agent import support_agent
+from agent.accounts_agent import accounts_agent
+from agent.transactions_agent import transactions_agent
+from agent.support_agent import support_agent
 
-from app.agents.memory import get_memory, save_turn
+from memory.short_term import get_memory, save_turn
 
 
 # ==================================================

@@ -3,9 +3,9 @@ import json
 from langchain.tools import tool, ToolRuntime
 from sqlalchemy import select
 
-from app.database.db import SessionLocal
-from app.database.models import Transaction
-from app.agents.context import BankingContext
+from database.db import SessionLocal
+from database.models import Transaction
+from agent.context import BankingContext
 
 
 def format_transactions(records: list, empty_message: str) -> str:

@@ -1,7 +1,7 @@
 import json
 from groq import Groq
 
-from app.config import GROQ_API_KEY, GROQ_MODEL
+from core.config import GROQ_API_KEY, GROQ_MODEL
 
 
 client = Groq(

@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from app.agents.supervisor import route_question
+from agent.supervisor import route_question
 from evals.metrics import print_report
 
 dataset_path = Path(__file__).parent / "dataset.json"

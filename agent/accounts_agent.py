@@ -1,9 +1,9 @@
 
 from langchain.agents import create_agent
 
-from app.llm import llm
-from app.agents.context import BankingContext
-from app.tools.accounts_tools import (
+from core.llm import llm
+from agent.context import BankingContext
+from tools.accounts_tools import (
     list_accounts,
     get_balance,
     get_card_info,
