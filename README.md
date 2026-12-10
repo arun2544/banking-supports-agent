@@ -6,21 +6,21 @@ A read-only banking support chatbot built using **LangGraph, LangChain, Groq, Fa
 
 ```mermaid
 flowchart TD
-    A[User] --> B[FastAPI + JWT]
-    B --> C[LangGraph Workflow]
-    C --> D[Security Guards]
-    D --> E[Supervisor Agent]
+    A["User"] --> B["FastAPI + JWT"]
+    B --> C["LangGraph Workflow"]
+    C --> D["Security Guards"]
+    D --> E["Supervisor Agent"]
 
-    E --> F[Accounts Agent]
-    E --> G[Transactions Agent]
-    E --> H[Support Agent]
+    E --> F["Accounts Agent"]
+    E --> G["Transactions Agent"]
+    E --> H["Support Agent"]
 
-    F --> I[(SQLite Database)]
+    F --> I[("SQLite Database")]
     G --> I
     H --> I
 
-    I --> J[LangGraph Workflow]
-    J --> K[Final Response]
+    I --> J["LangGraph Workflow"]
+    J --> K["Final Response"]
     K --> A
 ```
 
