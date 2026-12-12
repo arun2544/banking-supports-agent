@@ -1,197 +1,92 @@
 # 🧠 Banking Agent Memory Architecture
 
-### A persistent memory system for a secure AI-powered banking assistant.
+<div align="center">
+  <h3>Persistent memory for a secure, multi-user banking AI agent</h3>
+  <p>A memory system that enables the banking assistant to remember user preferences, retain conversation context across sessions, retrieve relevant information, and forget data when requested.</p>
+  <p><strong>Remember. Retrieve. Update. Forget.</strong></p>
+</div>
 
-The agent remembers useful user preferences across conversations, maintains recent conversation context, updates outdated information, and respects explicit forget requests.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-blue.svg" alt="Python">
+  <img src="https://img.shields.io/badge/LangGraph-Checkpointer-orange.svg" alt="LangGraph">
+  <img src="https://img.shields.io/badge/SQLite-Persistent%20Storage-003B57.svg" alt="SQLite">
+  <img src="https://img.shields.io/badge/Groq-LLM-f55036.svg" alt="Groq">
+  <img src="https://img.shields.io/badge/Memory-CRUD-brightgreen.svg" alt="Memory CRUD">
+</p>
 
-**Short-term memory for conversation continuity. Long-term memory for persistent user knowledge.**
-
-![Python](https://img.shields.io/badge/Python-3.12+-blue)
-![LangGraph](https://img.shields.io/badge/LangGraph-Agent%20Orchestration-orange)
-![SQLite](https://img.shields.io/badge/SQLite-Persistent%20Storage-blue)
-![Groq](https://img.shields.io/badge/LLM-Groq-purple)
-![Memory](https://img.shields.io/badge/Memory-Short--Term%20%7C%20Long--Term-green)
-
----
-
-## Architecture
+## 🏗️ Memory Architecture
 
 ```mermaid
 flowchart TD
-    U([User Message]) --> A[Banking Agent]
+    A["User Query"] --> B["Memory Context Builder"]
 
-    A --> C[Memory Context Builder]
+    B --> C["Short-Term Memory"]
+    B --> D["Long-Term Memory"]
 
-    subgraph STM["SHORT-TERM MEMORY"]
-        CP[LangGraph Checkpointer]
-        H[Recent Messages]
-        S[Conversation Summary]
-        CP --> H
-        CP --> S
-        H --> DB1[(checkpoints.db)]
-        S --> DB1
-    end
+    C --> E["Conversation History + Summary"]
+    D --> F["Semantic + Episodic Memories"]
+    D --> G["Knowledge Retrieval"]
 
-    subgraph LTM["LONG-TERM MEMORY"]
-        EX[Memory Extractor]
-        MM[Memory Manager]
-        SM[Semantic Memory]
-        EM[Episodic Memory]
-        MS[(Memory Store)]
-        EX --> MM
-        MM --> SM
-        MM --> EM
-        SM --> MS
-        EM --> MS
-    end
+    E --> H["Context Assembly"]
+    F --> H
+    G --> H
 
-    subgraph RET["MEMORY RETRIEVAL"]
-        KB[Knowledge Base]
-        SR[Summary Retrieval]
-        VS[Vector Search]
-        KB --> VS
-        SR --> VS
-        VS --> DB2[(memory.db)]
-    end
+    H --> I["Banking AI Agent"]
+    I --> J["Response"]
+    J --> K["Memory Extraction"]
+    K --> L["Create / Update / Delete"]
+    L --> D
 
-    DB1 --> C
-    MS --> DB2
-    DB2 --> C
+    E --> M[("checkpoints.db")]
+    F --> N[("memory.db")]
+    G --> N
 
-    C --> CTX[Combined Context]
-    CTX --> SP[Specialist Agent]
-    SP --> LLM[Groq LLM]
-    LLM --> R([Response to User])
+    classDef short fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef long fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef retrieval fill:#F3E8FF,stroke:#9333EA,color:#581C87
+    classDef storage fill:#E5E7EB,stroke:#6B7280,color:#1F2937
+    classDef agent fill:#FFEDD5,stroke:#EA5800,color:#9A3412
 
-    R -. New conversation data .-> EX
+    class C,E short
+    class D,F,G,K,L long
+    class B,H retrieval
+    class M,N storage
+    class I,J agent
 ```
 
-## 1. Short-Term Memory
+## 📌 Memory Design
 
-Maintains conversational context using **LangGraph SQLite Checkpointer**.
-
-| Component | Responsibility |
-|---|---|
-| Recent Messages | Retains recent conversation turns |
-| Conversation Summary | Compresses older conversation history |
-| SQLite Checkpointer | Persists conversation state |
-
-**Database:** `checkpoints.db`
-
-- Conversation state persists across application restarts.
-- Uses `user_id` and `session_id` to separate conversations.
-- Older messages are summarized when the configured history limit is reached.
-- Recent messages are retained alongside the summary.
-
-## 2. Long-Term Memory
-
-Stores useful information that should remain available across different sessions.
-
-| Memory Type | Purpose | Example |
+| Layer | Responsibility | Storage |
 |---|---|---|
-| Semantic | User facts and preferences | Preferred language: English |
-| Episodic | Relevant past interactions | Previously discussed a transaction |
+| Short-term memory | Recent messages and conversation summaries | `checkpoints.db` |
+| Long-term memory | User preferences and past interactions | `memory.db` |
+| Knowledge retrieval | Retrieves relevant stored information | `memory.db` |
+| Memory manager | Create, read, update and delete memories | `memory.db` |
 
-### Memory Lifecycle
+## ✨ Key Capabilities
 
-```mermaid
-flowchart TD
-    A[Conversation Turn] --> B[Memory Extractor]
-    B --> C[Candidate Memories]
-    C --> D[Memory Manager]
+- **Cross-session memory:** Remembers user preferences across new conversations.
+- **Conversation summarization:** Preserves important context while managing conversation history.
+- **Semantic and episodic memory:** Stores user facts and relevant past interactions.
+- **Memory CRUD:** Supports creating, retrieving, updating, and deleting memories.
+- **User isolation:** Prevents one user's memories from appearing in another user's context.
+- **Explicit forgetting:** Respects user requests to forget stored information.
 
-    D --> E{Operation}
+## 🧪 Tested Capabilities
 
-    E -->|Create| F[Store New Memory]
-    E -->|Read| G[Retrieve Relevant Memory]
-    E -->|Update| H[Supersede Old Record]
-    E -->|Delete| I[Soft Delete Record]
+- Create and retrieve a user preference.
+- Retrieve memories in a new session.
+- Update an existing preference.
+- Delete a stored preference.
+- Verify deleted information is no longer retrieved.
+- Verify isolation between different users.
 
-    F --> DB[(memory.db)]
-    H --> DB
-    I --> DB
-    G --> DB
-```
+## 🛠️ Technology Stack
 
-## 3. Memory CRUD Operations
-
-| Operation | Implementation |
-|---|---|
-| Create | Extract and store useful information |
-| Read | Retrieve relevant active memories |
-| Update | Supersede outdated records |
-| Delete | Soft-delete memories on user request |
-
-### Example: User Preference
-
-**Create**
-
-User: `My preferred language is English.`
-
-Stored memory:
-
-```text
-key: preferred_language
-type: semantic
-content: English
-status: active
-```
-
-**Update**
-
-User: `My preferred language is Hindi.`
-
-The previous record is superseded, and the new preference becomes active.
-
-**Delete**
-
-User: `Forget my preferred language.`
-
-The matching memory is soft-deleted and excluded from active retrieval.
-
-## 4. Context Retrieval
-
-Before generating a response, the Memory Context Builder gathers:
-
-1. Recent conversation messages.
-2. Conversation summary.
-3. Relevant long-term user memories.
-4. Relevant knowledge-base information.
-5. Relevant stored summaries.
-
-The combined context is passed to the specialist agent and Groq LLM.
-
-## 5. Storage Design
-
-| Database | Responsibility |
-|---|---|
-| `checkpoints.db` | Conversation history, summaries, and graph state |
-| `memory.db` | Long-term memories, knowledge vectors, summary vectors, and tool logs |
-
-SQLite provides persistent local storage for both memory layers.
-
-## 6. Key Capabilities
-
-- **Cross-session persistence:** Recall useful information in new conversations.
-- **User isolation:** Keep each user's memory separate.
-- **Memory updates:** Replace outdated preferences with newer information.
-- **Forget requests:** Support user-controlled memory deletion.
-- **Context-aware retrieval:** Combine short-term and long-term context.
-- **Conversation summarization:** Retain important context without keeping the entire history in every prompt.
+Python · LangGraph · LangChain · Groq · SQLite · Sentence Transformers · FastAPI
 
 ---
 
-## Tech Stack
-
-| Technology | Usage |
-|---|---|
-| Python | Core implementation |
-| LangGraph | Agent orchestration and checkpointing |
-| LangChain | LLM integration |
-| Groq | LLM inference |
-| SQLite | Persistent memory storage |
-| Sentence Transformers | Text embeddings and similarity retrieval |
-
----
-
-**Design principle:** Keep conversation state separate from persistent user knowledge, retrieve only relevant context, and give users control over their stored memories.
+<div align="center">
+  <strong>Persistent, user-isolated, and controllable memory for AI agents.</strong>
+</div>
