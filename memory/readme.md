@@ -1,8 +1,10 @@
+
+
 # 🧠 Banking Agent Memory Architecture
 
 <div align="center">
   <h3>Persistent memory for a secure, multi-user banking AI agent</h3>
-  <p>A memory system that enables the banking assistant to remember user preferences, maintain conversation context across sessions, retrieve relevant information, and forget data when requested.</p>
+  <p>A memory system that remembers user preferences, maintains conversation context across sessions, retrieves relevant information, and forgets data when requested.</p>
   <p><strong>The agent remembers. The user stays in control.</strong></p>
 </div>
 
@@ -17,27 +19,24 @@
 ## 🏗️ Memory Architecture
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 25, "padding": 5}}}%%
 flowchart TB
     U(["User Query"]) --> R["Memory Retrieval"]
 
-    R --> STM["Short-Term Memory"]
-    R --> LTM["Long-Term Memory"]
+    R --> S["Short-Term Memory<br/>History + Summary"]
+    R --> L["Long-Term Memory<br/>Semantic + Episodic"]
 
-    STM --> SH["Conversation History<br/>+ Summary"]
-    LTM --> LM["Semantic Memory<br/>+ Episodic Memory"]
-
-    SH --> C["Context Assembly"]
-    LM --> C
+    S --> C["Context Assembly"]
+    L --> C
 
     C --> A["Banking AI Agent"]
-    A --> RESP(["Response"])
+    A --> O(["Response"])
 
-    A --> E["Memory Extraction"]
-    E --> CRUD["Create · Update · Delete"]
-    CRUD --> LTM
+    A --> E["Memory Update"]
+    E --> L
 
-    SH --> DB1[("checkpoints.db")]
-    LM --> DB2[("memory.db")]
+    S --- DB1[("checkpoints.db")]
+    L --- DB2[("memory.db")]
 
     classDef user fill:#F1F5F9,stroke:#64748B,color:#0F172A
     classDef short fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
@@ -46,9 +45,9 @@ flowchart TB
     classDef agent fill:#FFEDD5,stroke:#EA5800,color:#9A3412
     classDef storage fill:#E5E7EB,stroke:#6B7280,color:#1F2937
 
-    class U,RESP user
-    class STM,SH short
-    class LTM,LM,E,CRUD long
+    class U,O user
+    class S short
+    class L,E long
     class R,C context
     class A agent
     class DB1,DB2 storage
@@ -86,3 +85,4 @@ Python · LangGraph · LangChain · Groq · SQLite · Sentence Transformers · F
 <div align="center">
   <strong>Building AI agents with persistent, user-isolated, and controllable memory.</strong>
 </div>
+
