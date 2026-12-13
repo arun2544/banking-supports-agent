@@ -1,52 +1,81 @@
-# Banking Multi-Agent AI Assistant
 
-A read-only banking support chatbot built using **LangGraph, LangChain, Groq, FastAPI, and SQLite**. It uses specialized AI agents to securely answer account, transaction, and customer support queries.
 
-## Architecture Diagram
+<div align="center">
+
+# 🏦 Banking Multi-Agent AI Assistant
+
+### A secure, read-only banking support system powered by multi-agent AI.
+
+A multi-agent banking assistant built with LangGraph, LangChain, Groq, FastAPI, and SQLite. Specialized agents handle account, transaction, and customer support queries with authentication, memory, and security guardrails.
+
+**Secure access. Specialized agents. Read-only banking operations.**
+
+<p>
+  <img src="https://img.shields.io/badge/Python-3.12-blue.svg" alt="Python">
+  <img src="https://img.shields.io/badge/LangGraph-Multi--Agent-orange.svg" alt="LangGraph">
+  <img src="https://img.shields.io/badge/LangChain-Framework-green.svg" alt="LangChain">
+  <img src="https://img.shields.io/badge/Groq-LLM-f55036.svg" alt="Groq">
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688.svg" alt="FastAPI">
+  <img src="https://img.shields.io/badge/SQLite-Database-003B57.svg" alt="SQLite">
+</p>
+
+</div>
+
+## 🏗️ Architecture
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 25, "padding": 5}}}%%
 flowchart TB
-    subgraph Interface
-        A[User] --> B[FastAPI + JWT]
-    end
+    U(["User"]) --> API["FastAPI + JWT"]
 
-    subgraph Orchestration
-        B --> C[LangGraph Workflow]
-        C <--> D[Memory]
-        C --> E[Security Guardrails]
-        E --> F[Supervisor Agent]
-    end
+    API --> W["LangGraph Workflow"]
+    W <--> M["Memory"]
+    W --> G["Security Guardrails"]
+    G --> S["Supervisor Agent"]
 
-    subgraph Agents
-        F --> G[Accounts Agent]
-        F --> H[Transactions Agent]
-        F --> I[Support Agent]
-    end
+    S --> A["Accounts Agent"]
+    S --> T["Transactions Agent"]
+    S --> C["Support Agent"]
 
-    subgraph Tools
-        G --> J[Accounts Tools]
-        H --> K[Transactions Tools]
-        I --> L[Customer Tools]
-    end
+    A --> AT["Accounts Tools"]
+    T --> TT["Transaction Tools"]
+    C --> CT["Customer Tools"]
 
-    J --> M[(SQLite Database)]
-    K --> M
-    L --> M
+    AT --> DB[("SQLite Database")]
+    TT --> DB
+    CT --> DB
+
+    classDef user fill:#F1F5F9,stroke:#64748B,color:#0F172A
+    classDef backend fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef security fill:#FEE2E2,stroke:#DC2626,color:#991B1B
+    classDef agent fill:#FFEDD5,stroke:#EA5800,color:#9A3412
+    classDef memory fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef tools fill:#F3E8FF,stroke:#9333EA,color:#581C87
+    classDef storage fill:#E5E7EB,stroke:#6B7280,color:#1F2937
+
+    class U user
+    class API,W backend
+    class G security
+    class S,A,T,C agent
+    class M memory
+    class AT,TT,CT tools
+    class DB storage
 ```
 
-## Key Features
+## ✨ Key Features
 
-- **Multi-Agent Architecture:** Specialized agents handle account, transaction, and customer support queries.
-- **Supervisor Routing:** Routes user queries to the appropriate specialist agent.
+- **Multi-Agent Architecture:** Specialized agents handle accounts, transactions, and customer support.
+- **Supervisor Routing:** Routes queries to the appropriate specialist agent using LangGraph.
 - **Short-Term Memory:** Maintains conversation history using user and session IDs.
-- **JWT Authentication:** Protects API endpoints through token-based authentication.
-- **Security Guardrails:** Prevents unauthorized access and unsupported banking operations.
-- **Read-Only Operations:** Allows users to check account details and transaction history without modifying banking data.
+- **Persistent Memory:** Stores user preferences and relevant past interactions across sessions.
+- **JWT Authentication:** Protects API endpoints with token-based authentication.
+- **Security Guardrails:** Prevents cross-user data access and unsupported banking operations.
+- **Read-Only Banking:** Retrieves account details and transaction history without modifying banking data.
 - **Suspicious Transaction Detection:** Identifies potentially suspicious transactions.
-- **Tool-Based Interaction:** Specialized tools retrieve account, transaction, and customer information from SQLite.
-- **REST API:** Built with FastAPI.
+- **Tool-Based Interaction:** Uses specialized tools to retrieve banking information from SQLite.
+- **REST API:** Provides backend endpoints through FastAPI.
 
-## Tech Stack
+## 🛠️ Tech Stack
 
 | Category | Technologies |
 |---|---|
@@ -55,11 +84,12 @@ flowchart TB
 | LLM | Groq |
 | Backend | FastAPI |
 | Database | SQLite, SQLAlchemy |
+| Memory | SQLite Checkpointer, Persistent Memory |
 | Authentication | JWT |
 | Frontend | HTML, CSS, JavaScript |
 | Testing | Pytest |
 
-## Setup and Installation
+## 🚀 Setup and Installation
 
 ### 1. Clone the repository
 
@@ -74,7 +104,7 @@ cd banking-supports-agent
 python -m venv .venv
 ```
 
-Activate it on Windows:
+Activate on Windows:
 
 ```powershell
 .venv\Scripts\Activate.ps1
@@ -88,15 +118,13 @@ pip install -r requirements.txt
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the project root using `.env.example`.
-
-Configure the required values:
+Create a `.env` file using `.env.example`.
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=openai/gpt-oss-20b
 DATABASE_URL=sqlite:///./banking.db
-SECRET_KEY=your_secret_key
+JWT_SECRET=your_secure_secret_key
 ```
 
 Use your own API key and a secure secret key.
@@ -107,7 +135,7 @@ Use your own API key and a secure secret key.
 python -m uvicorn backend.main:app --reload --port 8001
 ```
 
-## Application URLs
+## 🌐 Application URLs
 
 | Service | URL |
 |---|---|
@@ -115,7 +143,7 @@ python -m uvicorn backend.main:app --reload --port 8001
 | API Documentation | http://127.0.0.1:8001/docs |
 | Health Check | http://127.0.0.1:8001/health |
 
-## Running Tests
+## 🧪 Testing
 
 Run the test suite:
 
@@ -123,20 +151,29 @@ Run the test suite:
 python -m pytest -v
 ```
 
-Run evaluations:
+Run agent evaluations:
 
 ```bash
 python -m evals.run_evals
 ```
 
-## Security and Limitations
+## 🔐 Security and Limitations
 
 - Users can access only their own banking information.
-- Authentication is handled using JWT.
-- Banking operations are read-only.
+- JWT authentication protects API endpoints.
+- Banking operations are strictly read-only.
 - Transfers, withdrawals, deposits, bill payments, and account modifications are not supported.
-- The application uses sample banking data for demonstration purposes.
+- Uses sample banking data for demonstration purposes.
 
-## Disclaimer
+## ⚠️ Disclaimer
 
 This project is an educational demonstration of a multi-agent banking support system. It is not connected to any real banking institution or production banking infrastructure.
+
+---
+
+<div align="center">
+
+**Built to explore secure multi-agent AI systems with persistent memory and guardrails.**
+
+</div>
+
