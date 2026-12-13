@@ -4,6 +4,8 @@
 import logging
 import re
 
+from datetime import datetime, timezone
+
 from . import retrieval, guard
 from .config import cfg
 from .store import MemoryStore
@@ -20,11 +22,14 @@ _TRIVIAL = {
 
 
 def _key(k: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", k.strip().lower()).strip("_")
+    return re.sub(
+        r"[^a-z0-9]+", "_", k.strip().lower()
+    ).strip("_")
 
 
 def _get_delete_key(text: str) -> str | None:
-    """Identify natural-language requests to forget a known preference."""
+    """Identify natural-language deletion requests."""
+
     text = text.lower()
 
     delete_words = (
@@ -41,30 +46,156 @@ def _get_delete_key(text: str) -> str | None:
     if not any(word in text for word in delete_words):
         return None
 
-    # Map natural language to the stored memory key.
     if "language" in text:
         return "preferred_language"
 
     return None
 
 
+def _message_metadata(message) -> tuple[str, str]:
+    """Get stable message ID and UTC timestamp."""
+
+    if isinstance(message, dict):
+        metadata = message.get("additional_kwargs", {})
+        metadata = metadata or {}
+
+        message_id = (
+            message.get("id")
+            or message.get("message_id")
+            or metadata.get("message_id")
+        )
+
+        created_at = (
+            message.get("created_at")
+            or metadata.get("created_at")
+        )
+
+    else:
+        metadata = getattr(
+            message, "additional_kwargs", {}
+        ) or {}
+
+        message_id = (
+            getattr(message, "id", None)
+            or metadata.get("message_id")
+        )
+
+        created_at = (
+            getattr(message, "created_at", None)
+            or metadata.get("created_at")
+        )
+
+    if not message_id or not created_at:
+        raise ValueError(
+            "Every message needs a stable ID and created_at timestamp."
+        )
+
+    if isinstance(created_at, datetime):
+        dt = created_at
+    else:
+        dt = datetime.fromisoformat(
+            str(created_at).replace("Z", "+00:00")
+        )
+
+    if dt.tzinfo is None:
+        raise ValueError(
+            "Message timestamps must include a timezone."
+        )
+
+    timestamp = dt.astimezone(timezone.utc).isoformat(
+        timespec="microseconds"
+    )
+
+    return str(message_id), timestamp
+
+
+def _cursor_key(message):
+    message_id, timestamp = _message_metadata(message)
+
+    # Message IDs should be sortable and stable.
+    return timestamp, message_id
+
+
+def get_unprocessed_messages(messages, checkpoint):
+    """Return messages newer than the saved extraction cursor."""
+
+    if not messages:
+        return []
+
+    last_cursor = None
+
+    if checkpoint:
+        last_cursor = (
+            checkpoint["last_extracted_at"],
+            checkpoint["last_message_id"],
+        )
+
+    ordered = sorted(messages, key=_cursor_key)
+
+    if last_cursor is None:
+        return ordered
+
+    return [
+        message
+        for message in ordered
+        if _cursor_key(message) > last_cursor
+    ]
+
+
+def _human_texts(messages):
+    """Get text from all user messages in a batch."""
+
+    from langchain_core.messages import HumanMessage
+
+    texts = []
+
+    for message in messages:
+        if isinstance(message, dict):
+            role = message.get("role", "")
+            content = message.get("content", "")
+
+            if role in ("user", "human"):
+                texts.append(str(content))
+
+        elif isinstance(message, HumanMessage):
+            texts.append(str(message.content))
+
+    return texts
+
+
 class MemoryManager:
-    def __init__(self, store: MemoryStore | None = None, extractor=None):
+    def __init__(
+        self,
+        store: MemoryStore | None = None,
+        extractor=None,
+    ):
         self.store = store or MemoryStore()
         self._extractor = extractor
 
     # ---------- READ ----------
 
     def build_context(self, user_id: str, query: str) -> str:
-        core, episodic = retrieval.retrieve(self.store, user_id, query)
+        core, episodic = retrieval.retrieve(
+            self.store, user_id, query
+        )
         return retrieval.format_block(core, episodic)
 
-    # ---------- WRITE ----------
+    # ---------- EXTRACTION ----------
 
     @staticmethod
     def should_extract(messages) -> bool:
-        text = latest_human_text(messages).strip().lower()
-        return len(text.split()) >= 4 and text not in _TRIVIAL
+        """Check whether any user message is worth extracting."""
+
+        for text in _human_texts(messages):
+            cleaned = text.strip().lower()
+
+            if (
+                len(cleaned.split()) >= 4
+                and cleaned not in _TRIVIAL
+            ):
+                return True
+
+        return False
 
     def remember_turn(
         self,
@@ -72,51 +203,87 @@ class MemoryManager:
         session_id: str,
         messages,
     ) -> list[tuple[str, str]]:
-        """Extract, add, update, or delete memories."""
+        """Extract only unprocessed conversation messages."""
+
         try:
-            text = latest_human_text(messages)
-
-            # Handle natural-language deletion requests first.
-            delete_key = _get_delete_key(text)
-
-            if delete_key:
-                count = self.store.delete_by_key(
-                    user_id,
-                    delete_key,
-                    "user_request",
-                )
-
-                log.info(
-                    "Deleted %s memories for key %s",
-                    count,
-                    delete_key,
-                )
-
-                return [
-                    ("DELETE" if count else "NOOP", delete_key)
-                ]
-
-            if not self.should_extract(messages):
+            if not messages:
                 return []
 
-            if self._extractor is None:
-                self._extractor = extract_candidates
+            # 1. Retrieve extraction checkpoint.
+            checkpoint = self.store.get_extraction_checkpoint(
+                user_id,
+                session_id,
+            )
+
+            # 2. Find messages not previously processed.
+            new_messages = get_unprocessed_messages(
+                messages,
+                checkpoint,
+            )
+
+            if not new_messages:
+                return []
 
             results = []
 
-            for candidate in self._extractor(messages):
-                action = self.apply(
-                    user_id,
-                    candidate,
-                    source=f"session:{session_id}",
+            # 3. Process explicit forget requests.
+            for text in _human_texts(new_messages):
+                delete_key = _get_delete_key(text)
+
+                if delete_key:
+                    count = self.store.delete_by_key(
+                        user_id,
+                        delete_key,
+                        "user_request",
+                    )
+
+                    action = "DELETE" if count else "NOOP"
+
+                    results.append((action, delete_key))
+
+            # 4. Extract candidate memories.
+            if self.should_extract(new_messages):
+
+                extractor = (
+                    self._extractor
+                    if self._extractor is not None
+                    else extract_candidates
                 )
-                results.append((action, candidate.content))
+
+                candidates = extractor(new_messages)
+
+                for candidate in candidates:
+                    action = self.apply(
+                        user_id,
+                        candidate,
+                        source=f"session:{session_id}",
+                    )
+
+                    results.append(
+                        (action, candidate.content)
+                    )
+
+            # 5. Advance checkpoint only after successful processing.
+            last_message = new_messages[-1]
+
+            message_id, timestamp = _message_metadata(
+                last_message
+            )
+
+            self.store.update_extraction_checkpoint(
+                user_id=user_id,
+                session_id=session_id,
+                message_id=message_id,
+                extracted_at=timestamp,
+            )
 
             return results
 
         except Exception:
             log.exception("memory write failed")
             return []
+
+    # ---------- MEMORY RECONCILIATION ----------
 
     def apply(self, user_id: str, c, source: str = "") -> str:
         """Reconcile one candidate: ADD / UPDATE / NOOP / DELETE / SKIP."""
@@ -135,7 +302,10 @@ class MemoryManager:
 
         ok, reason = guard.is_safe_to_store(c.content)
 
-        if not ok or c.importance < cfg.MIN_IMPORTANCE_TO_STORE:
+        if (
+            not ok
+            or c.importance < cfg.MIN_IMPORTANCE_TO_STORE
+        ):
             log.info(
                 "Memory skipped: %s",
                 reason if not ok else "low_importance",
@@ -169,11 +339,15 @@ class MemoryManager:
             )
             return action
 
-        # Keyless / episodic: near-duplicate check.
+        # Keyless / episodic near-duplicate check.
         new_tokens = retrieval.tokens(c.content)
 
-        for memory in self.store.list_active(user_id, [c.type]):
-            old_tokens = retrieval.tokens(memory["content"])
+        for memory in self.store.list_active(
+            user_id, [c.type]
+        ):
+            old_tokens = retrieval.tokens(
+                memory["content"]
+            )
 
             if (
                 new_tokens
@@ -204,8 +378,9 @@ class MemoryManager:
             for memory in memories:
                 if (
                     memory["type"] == "episodic"
-                    and retrieval._age_days(memory["created_at"])
-                    > cfg.DECAY_ARCHIVE_AGE_DAYS
+                    and retrieval._age_days(
+                        memory["created_at"]
+                    ) > cfg.DECAY_ARCHIVE_AGE_DAYS
                     and retrieval.value_score(memory)
                     < cfg.DECAY_ARCHIVE_SCORE
                 ):
@@ -228,7 +403,9 @@ class MemoryManager:
                 key=retrieval.value_score,
             )
 
-            excess = len(memories) - cfg.MAX_MEMORIES_PER_USER
+            excess = (
+                len(memories) - cfg.MAX_MEMORIES_PER_USER
+            )
 
             for memory in memories[:excess]:
                 self.store.soft_delete(
@@ -246,17 +423,22 @@ class MemoryManager:
                 user_id,
                 ["episodic"],
             )
-            if retrieval._age_days(memory["created_at"])
-            > cfg.CONSOLIDATE_OLDER_THAN_DAYS
+            if retrieval._age_days(
+                memory["created_at"]
+            ) > cfg.CONSOLIDATE_OLDER_THAN_DAYS
         ]
 
         if len(old) < cfg.CONSOLIDATE_MIN_COUNT:
             return
 
-        from langchain_core.messages import HumanMessage, SystemMessage
+        from langchain_core.messages import (
+            HumanMessage,
+            SystemMessage,
+        )
 
         bullets = "\n".join(
-            f"- {memory['content']}" for memory in old
+            f"- {memory['content']}"
+            for memory in old
         )
 
         summary = get_llm().invoke([
