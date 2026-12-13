@@ -165,11 +165,6 @@ python -m evals.run_evals
 - Transfers, withdrawals, deposits, bill payments, and account modifications are not supported.
 - Uses sample banking data for demonstration purposes.
 
-## ⚠️ Disclaimer
-
-This project is an educational demonstration of a multi-agent banking support system. It is not connected to any real banking institution or production banking infrastructure.
-
----
 
 <div align="center">
 
