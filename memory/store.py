@@ -2,7 +2,8 @@
 """SQLite long-term memory store.
 
 Supports CRUD, keyed updates, soft deletion, TTL,
-audit logging, and user-level data isolation.
+audit logging, user-level data isolation,
+and per-session extraction checkpoints.
 """
 
 import json
@@ -50,17 +51,27 @@ CREATE TABLE IF NOT EXISTS memory_audit (
     reason TEXT,
     ts TEXT
 );
+
+-- Tracks the last successfully processed message per session.
+CREATE TABLE IF NOT EXISTS extraction_checkpoints (
+    user_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    last_message_id TEXT NOT NULL,
+    last_extracted_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, session_id)
+);
 """
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def _iso(days: float = 0) -> str:
     return (
         datetime.now(timezone.utc) + timedelta(days=days)
-    ).isoformat(timespec="seconds")
+    ).isoformat(timespec="microseconds")
 
 
 def _norm(s: str) -> str:
@@ -112,6 +123,81 @@ class MemoryStore:
             """,
             (user_id, memory_id, action, reason, _now()),
         )
+
+    # ---------------- EXTRACTION CHECKPOINTS ----------------
+
+    def get_extraction_checkpoint(
+        self,
+        user_id: str,
+        session_id: str,
+    ) -> dict | None:
+        """Return the last successfully processed message for a session."""
+
+        with self._conn() as conn:
+            row = conn.execute(
+                """
+                SELECT last_message_id, last_extracted_at
+                FROM extraction_checkpoints
+                WHERE user_id=? AND session_id=?
+                """,
+                (user_id, session_id),
+            ).fetchone()
+
+        return dict(row) if row else None
+
+    def update_extraction_checkpoint(
+        self,
+        user_id: str,
+        session_id: str,
+        message_id: str,
+        extracted_at: str,
+    ) -> None:
+        """Save the latest successfully processed message.
+
+        The checkpoint only moves forward. Older messages cannot
+        overwrite a newer checkpoint.
+        """
+
+        now = _now()
+
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO extraction_checkpoints (
+                    user_id,
+                    session_id,
+                    last_message_id,
+                    last_extracted_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, ?)
+
+                ON CONFLICT(user_id, session_id)
+                DO UPDATE SET
+                    last_message_id=excluded.last_message_id,
+                    last_extracted_at=excluded.last_extracted_at,
+                    updated_at=excluded.updated_at
+
+                WHERE
+                    excluded.last_extracted_at >
+                    extraction_checkpoints.last_extracted_at
+
+                    OR (
+                        excluded.last_extracted_at =
+                        extraction_checkpoints.last_extracted_at
+
+                        AND excluded.last_message_id >
+                        extraction_checkpoints.last_message_id
+                    )
+                """,
+                (
+                    user_id,
+                    session_id,
+                    message_id,
+                    extracted_at,
+                    now,
+                ),
+            )
 
     # ---------------- CREATE ----------------
 
