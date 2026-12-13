@@ -5,7 +5,7 @@ import logging
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from .schemas import Extraction
+from .schemas import Candidate, Extraction
 from .utils import transcript
 from .llm import get_llm
 
@@ -13,8 +13,9 @@ log = logging.getLogger("memory")
 
 SYSTEM = """You extract long-term memories for a READ-ONLY banking support assistant.
 
-Return only information useful in future sessions:
+Return only information that will remain useful in future sessions.
 
+Memory types:
 - semantic: stable user preferences/profile, such as preferred_language,
   preferred_tone, preferred_transaction_view, notification_preference.
   Give each a snake_case key.
@@ -35,13 +36,15 @@ Rules:
 - Do not invent preferences or personal facts.
 """
 
-def extract_candidates(messages):
-    """Extract candidates from the messages supplied by MemoryManager.
 
-    The manager selects unprocessed messages. Do not slice them again here.
-    Exceptions are deliberately propagated so its checkpoint is not advanced
-    when the LLM extraction fails.
+def extract_candidates(messages) -> list[Candidate]:
+    """Extract candidates from the exact unprocessed message batch.
+
+    Message filtering is handled by MemoryManager.
+    Exceptions are propagated so the extraction checkpoint is not
+    advanced if the LLM call fails.
     """
+
     conversation = transcript(messages)
 
     if not conversation.strip():
