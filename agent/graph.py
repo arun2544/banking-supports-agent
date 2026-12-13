@@ -1,5 +1,8 @@
 
+
 import re
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from langgraph.graph import StateGraph, START, END
 
@@ -211,10 +214,6 @@ def run_agent(agent, state: BankingState):
     # Retrieve long-term memory.
     long_term_context = memory_manager.build_context(
         user_id=state["user_id"],
-        thread_id=thread_id(
-            state["user_id"],
-            state["session_id"],
-        ),
         query=state["question"],
     )
 
@@ -387,13 +386,34 @@ def chat(
         graph=banking_graph,
     )
 
+    # Create messages with stable IDs and UTC timestamps.
+    turn_time = datetime.now(timezone.utc)
+
+    user_message = HumanMessage(
+        content=question,
+        id=f"msg_{uuid4().hex}",
+        additional_kwargs={
+            "created_at": turn_time.isoformat(timespec="microseconds")
+        },
+    )
+
+    assistant_time = turn_time + timedelta(microseconds=1)
+
+    assistant_message = AIMessage(
+        content=answer,
+        id=f"msg_{uuid4().hex}",
+        additional_kwargs={
+            "created_at": assistant_time.isoformat(timespec="microseconds")
+        },
+    )
+
     # Extract and save long-term memory.
     get_agent_memory().remember_turn(
         user_id=user_id,
         session_id=session_id,
         messages=[
-            HumanMessage(content=question),
-            AIMessage(content=answer),
+            user_message,
+            assistant_message,
         ],
     )
 
