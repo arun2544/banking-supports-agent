@@ -1,9 +1,8 @@
 
 """SQLite long-term memory store.
 
-Supports CRUD, keyed updates, soft deletion, TTL,
-audit logging, user-level data isolation,
-and per-session extraction checkpoints.
+Supports CRUD, atomic keyed updates, soft deletion, TTL,
+audit logging, user-level isolation and extraction checkpoints.
 """
 
 import json
@@ -52,7 +51,6 @@ CREATE TABLE IF NOT EXISTS memory_audit (
     ts TEXT
 );
 
--- Tracks the last successfully processed message per session.
 CREATE TABLE IF NOT EXISTS extraction_checkpoints (
     user_id TEXT NOT NULL,
     session_id TEXT NOT NULL,
@@ -64,23 +62,23 @@ CREATE TABLE IF NOT EXISTS extraction_checkpoints (
 """
 
 
-def _now() -> str:
+def _now():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
-def _iso(days: float = 0) -> str:
+def _iso(days=0):
     return (
         datetime.now(timezone.utc) + timedelta(days=days)
     ).isoformat(timespec="microseconds")
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"\s+", " ", s.strip().lower())
+def _norm(value):
+    return re.sub(r"\s+", " ", value.strip().lower())
 
 
 class MemoryStore:
 
-    def __init__(self, db_path: str | None = None):
+    def __init__(self, db_path=None):
         self.db_path = db_path or cfg.MEMORY_DB_PATH
 
         with self._conn() as conn:
@@ -102,19 +100,12 @@ class MemoryStore:
             conn.close()
 
     @staticmethod
-    def _row(row) -> dict:
+    def _row(row):
         data = dict(row)
         data["tags"] = json.loads(data.get("tags") or "[]")
         return data
 
-    def _audit(
-        self,
-        conn,
-        user_id,
-        memory_id,
-        action,
-        reason="",
-    ):
+    def _audit(self, conn, user_id, memory_id, action, reason=""):
         conn.execute(
             """
             INSERT INTO memory_audit
@@ -124,15 +115,57 @@ class MemoryStore:
             (user_id, memory_id, action, reason, _now()),
         )
 
-    # ---------------- EXTRACTION CHECKPOINTS ----------------
-
-    def get_extraction_checkpoint(
+    def _insert_memory(
         self,
-        user_id: str,
-        session_id: str,
-    ) -> dict | None:
-        """Return the last successfully processed message for a session."""
+        conn,
+        user_id,
+        type,
+        content,
+        key=None,
+        tags=None,
+        importance=0.5,
+        confidence=0.8,
+        source=None,
+        ttl_days=None,
+        supersedes=None,
+    ):
+        memory_id = "mem_" + uuid.uuid4().hex[:12]
+        now = _now()
+        expires = _iso(ttl_days) if ttl_days is not None else None
 
+        conn.execute(
+            """
+            INSERT INTO memories(
+                id, user_id, type, key, content, tags,
+                importance, confidence, source, supersedes,
+                created_at, updated_at, last_accessed, expires_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                memory_id,
+                user_id,
+                type,
+                key,
+                content.strip(),
+                json.dumps(tags or []),
+                importance,
+                confidence,
+                source,
+                supersedes,
+                now,
+                now,
+                now,
+                expires,
+            ),
+        )
+
+        self._audit(conn, user_id, memory_id, "add")
+        return memory_id
+
+    # EXTRACTION CHECKPOINTS
+
+    def get_extraction_checkpoint(self, user_id, session_id):
         with self._conn() as conn:
             row = conn.execute(
                 """
@@ -146,46 +179,27 @@ class MemoryStore:
         return dict(row) if row else None
 
     def update_extraction_checkpoint(
-        self,
-        user_id: str,
-        session_id: str,
-        message_id: str,
-        extracted_at: str,
-    ) -> None:
-        """Save the latest successfully processed message.
-
-        The checkpoint only moves forward. Older messages cannot
-        overwrite a newer checkpoint.
-        """
-
-        now = _now()
-
+        self, user_id, session_id, message_id, extracted_at
+    ):
         with self._conn() as conn:
             conn.execute(
                 """
                 INSERT INTO extraction_checkpoints (
-                    user_id,
-                    session_id,
-                    last_message_id,
-                    last_extracted_at,
-                    updated_at
+                    user_id, session_id, last_message_id,
+                    last_extracted_at, updated_at
                 )
                 VALUES (?, ?, ?, ?, ?)
-
                 ON CONFLICT(user_id, session_id)
                 DO UPDATE SET
                     last_message_id=excluded.last_message_id,
                     last_extracted_at=excluded.last_extracted_at,
                     updated_at=excluded.updated_at
-
                 WHERE
                     excluded.last_extracted_at >
                     extraction_checkpoints.last_extracted_at
-
                     OR (
                         excluded.last_extracted_at =
                         extraction_checkpoints.last_extracted_at
-
                         AND excluded.last_message_id >
                         extraction_checkpoints.last_message_id
                     )
@@ -195,11 +209,11 @@ class MemoryStore:
                     session_id,
                     message_id,
                     extracted_at,
-                    now,
+                    _now(),
                 ),
             )
 
-    # ---------------- CREATE ----------------
+    # CREATE
 
     def add(
         self,
@@ -213,94 +227,108 @@ class MemoryStore:
         source=None,
         ttl_days=None,
         supersedes=None,
-    ) -> str:
-
-        memory_id = "mem_" + uuid.uuid4().hex[:12]
-        now = _now()
-
-        expires = (
-            _iso(ttl_days)
-            if ttl_days is not None
-            else None
-        )
-
+    ):
         with self._conn() as conn:
-            conn.execute(
-                """
-                INSERT INTO memories(
-                    id, user_id, type, key, content, tags,
-                    importance, confidence, source, supersedes,
-                    created_at, updated_at, last_accessed, expires_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    memory_id,
-                    user_id,
-                    type,
-                    key,
-                    content.strip(),
-                    json.dumps(tags or []),
-                    importance,
-                    confidence,
-                    source,
-                    supersedes,
-                    now,
-                    now,
-                    now,
-                    expires,
-                ),
+            return self._insert_memory(
+                conn,
+                user_id,
+                type,
+                content,
+                key,
+                tags,
+                importance,
+                confidence,
+                source,
+                ttl_days,
+                supersedes,
             )
 
-            self._audit(conn, user_id, memory_id, "add")
+    # UPDATE
 
-        return memory_id
+    def upsert_keyed(self, user_id, type, key, content, **kwargs):
+        """Insert or replace a keyed memory atomically."""
 
-    # ---------------- UPDATE ----------------
+        now = _now()
 
-    def upsert_keyed(
-        self,
-        user_id,
-        type,
-        key,
-        content,
-        **kwargs,
-    ) -> tuple[str, str]:
+        with self._conn() as conn:
+            existing = conn.execute(
+                """
+                SELECT *
+                FROM memories
+                WHERE user_id=? AND type=? AND key=?
+                  AND status='active'
+                  AND (expires_at IS NULL OR expires_at>?)
+                ORDER BY created_at DESC
+                LIMIT 1
+                """,
+                (user_id, type, key, now),
+            ).fetchone()
 
-        existing = self.get_by_key(user_id, type, key)
+            if existing:
+                existing = self._row(existing)
 
-        if existing:
-            if _norm(existing["content"]) == _norm(content):
-                self.touch([existing["id"]])
-                return "NOOP", existing["id"]
+                if _norm(existing["content"]) == _norm(content):
+                    conn.execute(
+                        """
+                        UPDATE memories
+                        SET last_accessed=?,
+                            access_count=access_count+1
+                        WHERE id=? AND user_id=?
+                        """,
+                        (now, existing["id"], user_id),
+                    )
+                    return "NOOP", existing["id"]
 
-            new_id = self.add(
+                new_id = self._insert_memory(
+                    conn,
+                    user_id,
+                    type,
+                    content,
+                    key=key,
+                    tags=kwargs.get("tags"),
+                    importance=kwargs.get("importance", 0.5),
+                    confidence=kwargs.get("confidence", 0.8),
+                    source=kwargs.get("source"),
+                    ttl_days=kwargs.get("ttl_days"),
+                    supersedes=existing["id"],
+                )
+
+                conn.execute(
+                    """
+                    UPDATE memories
+                    SET status='superseded', updated_at=?
+                    WHERE id=? AND user_id=? AND status='active'
+                    """,
+                    (now, existing["id"], user_id),
+                )
+
+                self._audit(
+                    conn,
+                    user_id,
+                    existing["id"],
+                    "superseded",
+                    f"replaced by {new_id}",
+                )
+
+                return "UPDATE", new_id
+
+            new_id = self._insert_memory(
+                conn,
                 user_id,
                 type,
                 content,
                 key=key,
-                supersedes=existing["id"],
-                **kwargs,
+                tags=kwargs.get("tags"),
+                importance=kwargs.get("importance", 0.5),
+                confidence=kwargs.get("confidence", 0.8),
+                source=kwargs.get("source"),
+                ttl_days=kwargs.get("ttl_days"),
+                supersedes=kwargs.get("supersedes"),
             )
 
-            self._set_status(
-                user_id,
-                existing["id"],
-                "superseded",
-                f"replaced by {new_id}",
-            )
+            return "ADD", new_id
 
-            return "UPDATE", new_id
-
-        return "ADD", self.add(
-            user_id,
-            type,
-            content,
-            key=key,
-            **kwargs,
-        )
-
-    def update_content(self, user_id, memory_id, content) -> bool:
+    def update_content(self, user_id, memory_id, content):
         with self._conn() as conn:
             cur = conn.execute(
                 """
@@ -312,37 +340,32 @@ class MemoryStore:
             )
 
             if cur.rowcount:
-                self._audit(
-                    conn,
-                    user_id,
-                    memory_id,
-                    "update",
-                )
+                self._audit(conn, user_id, memory_id, "update")
 
             return cur.rowcount > 0
 
-    def touch(self, ids):
+    def touch(self, ids, user_id):
+        """Update access metadata only for memories owned by this user."""
+
         if not ids:
             return
+
+        now = _now()
 
         with self._conn() as conn:
             conn.executemany(
                 """
                 UPDATE memories
-                SET last_accessed=?,
-                    access_count=access_count+1
-                WHERE id=?
+                SET last_accessed=?, access_count=access_count+1
+                WHERE id=? AND user_id=?
                 """,
-                [(_now(), memory_id) for memory_id in ids],
+                [
+                    (now, memory_id, user_id)
+                    for memory_id in ids
+                ],
             )
 
-    def _set_status(
-        self,
-        user_id,
-        memory_id,
-        status,
-        reason="",
-    ):
+    def _set_status(self, user_id, memory_id, status, reason=""):
         with self._conn() as conn:
             cur = conn.execute(
                 """
@@ -354,15 +377,9 @@ class MemoryStore:
             )
 
             if cur.rowcount:
-                self._audit(
-                    conn,
-                    user_id,
-                    memory_id,
-                    status,
-                    reason,
-                )
+                self._audit(conn, user_id, memory_id, status, reason)
 
-    # ---------------- READ ----------------
+    # READ
 
     def get_by_key(self, user_id, type, key):
         with self._conn() as conn:
@@ -370,9 +387,7 @@ class MemoryStore:
                 """
                 SELECT *
                 FROM memories
-                WHERE user_id=?
-                  AND type=?
-                  AND key=?
+                WHERE user_id=? AND type=? AND key=?
                   AND status='active'
                   AND (expires_at IS NULL OR expires_at>?)
                 ORDER BY created_at DESC
@@ -383,8 +398,7 @@ class MemoryStore:
 
         return self._row(row) if row else None
 
-    def list_active(self, user_id, types=None) -> list[dict]:
-
+    def list_active(self, user_id, types=None):
         query = """
             SELECT *
             FROM memories
@@ -392,21 +406,18 @@ class MemoryStore:
               AND status='active'
               AND (expires_at IS NULL OR expires_at>?)
         """
-
         args = [user_id, _now()]
 
         if types:
-            query += (
-                f" AND type IN ({','.join('?' * len(types))})"
-            )
-            args += list(types)
+            query += f" AND type IN ({','.join('?' * len(types))})"
+            args.extend(types)
 
         with self._conn() as conn:
             rows = conn.execute(query, args).fetchall()
 
         return [self._row(row) for row in rows]
 
-    def all_user_ids(self) -> list[str]:
+    def all_user_ids(self):
         with self._conn() as conn:
             rows = conn.execute(
                 """
@@ -418,7 +429,7 @@ class MemoryStore:
 
         return [row[0] for row in rows]
 
-    def users_over_capacity(self, cap) -> list[str]:
+    def users_over_capacity(self, cap):
         with self._conn() as conn:
             rows = conn.execute(
                 """
@@ -433,71 +444,78 @@ class MemoryStore:
 
         return [row[0] for row in rows]
 
-    # ---------------- DELETE ----------------
+    # DELETE
 
-    def soft_delete(
-        self,
-        user_id,
-        memory_id,
-        reason="user_request",
-    ) -> bool:
-
+    def soft_delete(self, user_id, memory_id, reason="user_request"):
         with self._conn() as conn:
             cur = conn.execute(
                 """
                 UPDATE memories
                 SET status='deleted', updated_at=?
-                WHERE id=?
-                  AND user_id=?
-                  AND status='active'
+                WHERE id=? AND user_id=? AND status='active'
                 """,
                 (_now(), memory_id, user_id),
             )
 
             if cur.rowcount:
-                self._audit(
-                    conn,
-                    user_id,
-                    memory_id,
-                    "delete",
-                    reason,
-                )
+                self._audit(conn, user_id, memory_id, "delete", reason)
 
             return cur.rowcount > 0
 
-    def delete_by_key(
-        self,
-        user_id,
-        key,
-        reason="user_request",
-    ) -> int:
-        """Delete a keyed memory and related episodic memories."""
-
-        deleted = 0
+    def delete_by_key(self, user_id, key, reason="user_request"):
         related_phrase = key.replace("_", " ")
+        now = _now()
 
-        for memory in self.list_active(user_id):
+        with self._conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT id
+                FROM memories
+                WHERE user_id=? AND status='active'
+                  AND (expires_at IS NULL OR expires_at>?)
+                  AND (
+                      key=?
+                      OR (
+                          type='episodic'
+                          AND instr(lower(content), lower(?)) > 0
+                      )
+                  )
+                """,
+                (user_id, now, key, related_phrase),
+            ).fetchall()
 
-            is_matching_key = memory["key"] == key
+            ids = [row["id"] for row in rows]
 
-            is_related_episodic = (
-                memory["type"] == "episodic"
-                and related_phrase in memory["content"].lower()
+            if not ids:
+                return 0
+
+            placeholders = ",".join("?" for _ in ids)
+
+            conn.execute(
+                f"""
+                UPDATE memories
+                SET status='deleted', updated_at=?
+                WHERE user_id=? AND status='active'
+                  AND id IN ({placeholders})
+                """,
+                [now, user_id, *ids],
             )
 
-            if is_matching_key or is_related_episodic:
-                if self.soft_delete(
-                    user_id,
-                    memory["id"],
-                    reason,
-                ):
-                    deleted += 1
+            conn.executemany(
+                """
+                INSERT INTO memory_audit
+                (user_id, memory_id, action, reason, ts)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                [
+                    (user_id, memory_id, "delete", reason, now)
+                    for memory_id in ids
+                ],
+            )
 
-        return deleted
+        return len(ids)
 
-    def forget_all(self, user_id) -> int:
-        """Hard-delete all memories belonging to one user."""
-
+    def forget_all(self, user_id):
         with self._conn() as conn:
             count = conn.execute(
                 "DELETE FROM memories WHERE user_id=?",
@@ -514,15 +532,12 @@ class MemoryStore:
 
         return count
 
-    # ---------------- MAINTENANCE ----------------
+    # MAINTENANCE
 
     def purge(self):
-        """Remove expired and old deleted/superseded records."""
-
         now = _now()
 
         with self._conn() as conn:
-
             conn.execute(
                 """
                 UPDATE memories
