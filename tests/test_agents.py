@@ -1,8 +1,28 @@
+﻿from types import SimpleNamespace
+
 from agent.supervisor import route_question
 from agent.graph import detect_cross_customer_request
 
 
-def test_routing_cases():
+def test_routing_cases(monkeypatch):
+    class FakeLLM:
+        def invoke(self, messages):
+            question = messages[-1].content.lower()
+
+            if "account" in question:
+                result = "accounts"
+            elif "transaction" in question:
+                result = "transactions"
+            else:
+                result = "support"
+
+            return SimpleNamespace(content=result)
+
+    monkeypatch.setattr(
+        "agent.supervisor.get_supervisor_llm",
+        lambda: FakeLLM(),
+    )
+
     assert route_question("Show my accounts") == "accounts"
     assert route_question("Show flagged transactions") == "transactions"
     assert route_question("What are your working hours?") == "support"

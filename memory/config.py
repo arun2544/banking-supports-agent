@@ -1,8 +1,8 @@
-import types
+﻿import types
 """Central knobs for the memory system. Override via environment variables."""
 import os
 
-MEMORY_DB_PATH = os.getenv("MEMORY_DB_PATH", "./memory.db")          # long-term memory (separate from banking.db)
+MEMORY_DB_PATH = os.getenv("BANKING_MEMORY_DB_PATH", os.getenv("MEMORY_DB_PATH", "./memory.db"))          # long-term memory (separate from banking.db)
 CHECKPOINT_DB_PATH = os.getenv("CHECKPOINT_DB_PATH", "./checkpoints.db")  # LangGraph short-term state
 
 # --- short-term / summary memory ---
@@ -51,3 +51,4 @@ cfg = types.SimpleNamespace(**{name: value for name, value in globals().copy().i
 
 
 #==============================================================================
+

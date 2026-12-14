@@ -344,6 +344,26 @@ class MemoryStore:
 
             return cur.rowcount > 0
 
+    def update_importance(self, user_id, memory_id, importance):
+        """Update importance for an active memory owned by this user."""
+        if not 0.0 <= float(importance) <= 1.0:
+            raise ValueError("importance must be between 0 and 1")
+
+        with self._conn() as conn:
+            cur = conn.execute(
+                """
+                UPDATE memories
+                SET importance=?, updated_at=?
+                WHERE id=? AND user_id=? AND status='active'
+                """,
+                (float(importance), _now(), memory_id, user_id),
+            )
+
+            if cur.rowcount:
+                self._audit(conn, user_id, memory_id, "update_importance")
+
+            return cur.rowcount > 0
+
     def touch(self, ids, user_id):
         """Update access metadata only for memories owned by this user."""
 
