@@ -1,88 +1,106 @@
+# Banking Agent Memory Architecture
 
+Persistent, user-isolated memory for a secure, multi-agent banking assistant built with LangGraph, LangChain, Groq, and SQLite.
 
-# 🧠 Banking Agent Memory Architecture
+**The agent remembers. The user stays in control.**
 
-<div align="center">
-  <h3>Persistent memory for a secure, multi-user banking AI agent</h3>
-  <p>A memory system that remembers user preferences, maintains conversation context across sessions, retrieves relevant information, and forgets data when requested.</p>
-  <p><strong>The agent remembers. The user stays in control.</strong></p>
-</div>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-blue.svg" alt="Python">
-  <img src="https://img.shields.io/badge/LangGraph-Checkpointer-orange.svg" alt="LangGraph">
-  <img src="https://img.shields.io/badge/Groq-LLM-f55036.svg" alt="Groq">
-  <img src="https://img.shields.io/badge/SQLite-Persistent%20Memory-003B57.svg" alt="SQLite">
-  <img src="https://img.shields.io/badge/Memory-CRUD-brightgreen.svg" alt="Memory CRUD">
-</p>
-
-## 🏗️ Memory Architecture
+## Memory Architecture
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 25, "padding": 5}}}%%
 flowchart TB
-    U(["User Query"]) --> R["Memory Retrieval"]
+    U([User Query]) --> R[Memory Retrieval]
 
-    R --> S["Short-Term Memory<br/>History + Summary"]
-    R --> L["Long-Term Memory<br/>Semantic + Episodic"]
+    R --> S[Short-Term Memory]
+    R --> L[Long-Term Memory]
 
-    S --> C["Context Assembly"]
+    S --> C[Context Assembly]
     L --> C
 
-    C --> A["Banking AI Agent"]
-    A --> O(["Response"])
+    C --> A[Banking AI Agent]
+    A --> O([Response])
 
-    A --> E["Memory Update"]
+    A --> E[Memory Update]
     E --> L
 
-    S --- DB1[("checkpoints.db")]
-    L --- DB2[("memory.db")]
+    S --> DB1[(checkpoints.db)]
+    L --> DB2[(memory_v2.db)]
 
-    classDef user fill:#F1F5F9,stroke:#64748B,color:#0F172A
-    classDef short fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
-    classDef long fill:#DCFCE7,stroke:#16A34A,color:#14532D
-    classDef context fill:#F3E8FF,stroke:#9333EA,color:#581C87
-    classDef agent fill:#FFEDD5,stroke:#EA5800,color:#9A3412
-    classDef storage fill:#E5E7EB,stroke:#6B7280,color:#1F2937
-
-    class U,O user
-    class S short
-    class L,E long
-    class R,C context
-    class A agent
-    class DB1,DB2 storage
+    L --> SEM[Semantic Memory]
+    L --> EPI[Episodic Memory]
+    L --> PRO[Procedural Memory]
 ```
 
-## ✨ How It Works
+## Memory Types
 
-- **Short-term memory:** Stores recent conversation history and summaries using LangGraph SQLite Checkpointer.
-- **Long-term memory:** Stores semantic preferences and episodic interactions across sessions.
-- **Memory retrieval:** Retrieves relevant information and adds it to the agent's context.
-- **Memory management:** Supports Create, Read, Update, and Delete operations.
-- **User isolation:** Keeps each user's memories separate.
+### 1. Short-Term Memory
+- Maintains recent conversation history.
+- Uses LangGraph checkpointing.
+- Summarizes longer conversations.
+- Retains recent raw messages after summarization.
 
-## 💾 Storage
+### 2. Semantic Memory
+- Stores user preferences and important facts.
+- Supports updating existing memories.
+- Retrieves relevant information for future responses.
+
+### 3. Episodic Memory
+- Stores relevant past interactions.
+- Uses similarity-based deduplication.
+- Supports relevance and recency-based retrieval.
+
+### 4. Procedural Memory
+- Stores reusable instructions and behavioral rules.
+- Supports keyed updates.
+- Includes banking safety rules and agent guidelines.
+
+## Memory Management
+
+The memory system supports:
+
+- Create and retrieve memories.
+- Update existing preferences.
+- Deduplicate similar episodic memories.
+- Forget stored user memories.
+- Reject sensitive information.
+- Maintain user-level data isolation.
+- Track processed conversations to prevent duplicate extraction.
+
+## Storage Configuration
 
 | Database | Responsibility |
 |---|---|
-| `checkpoints.db` | Conversation history and summaries |
-| `memory.db` | Long-term memories, vector stores, and tool logs |
+| `memory_v2.db` | Long-term memory (configured through environment variables) |
+| `checkpoints.db` | LangGraph short-term conversation state |
 
-## 🧪 Tested Capabilities
+Configuration is managed through `memory/config.py` and environment variables.
 
-- Create and retrieve user preferences.
-- Remember information across sessions.
-- Update existing preferences.
-- Delete stored preferences on request.
-- Prevent cross-user memory access.
+## Retrieval and Maintenance
 
-## 🛠️ Technology Stack
+- Relevance, recency, and importance-based scoring.
+- Configurable memory limits.
+- Episodic memory expiration.
+- Soft deletion and retention policies.
+- Conversation summarization and checkpointing.
 
-Python · LangGraph · LangChain · Groq · SQLite · Sentence Transformers · FastAPI
+## Testing
+
+The memory test suite verifies:
+
+- Memory creation and retrieval.
+- User isolation.
+- Semantic and procedural memory updates.
+- Episodic deduplication.
+- Sensitive-memory rejection.
+- Extraction checkpointing and idempotency.
+- Retrieval relevance.
+- User-specific memory deletion.
+
+**Latest verification:** 8 memory tests passed.
+
+## Technology Stack
+
+Python · LangGraph · LangChain · Groq · FastAPI · SQLite · Sentence Transformers
 
 ---
 
-<div align="center">
-  <strong>Building AI agents with persistent, user-isolated, and controllable memory.</strong>
-</div>
-
+**Building secure AI agents with persistent, user-isolated, and controllable memory.**
