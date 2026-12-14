@@ -1,11 +1,12 @@
 # Banking Agent Memory Architecture
 
-Persistent, user-isolated memory for a secure, multi-agent banking assistant built with LangGraph, LangChain, Groq, and SQLite.
+```mermaid
+Persistent, user-isolated memory for a multi-agent banking assistant built with Python, LangGraph, LangChain, Groq, FastAPI, and SQLite.
+```
 
-**The agent remembers. The user stays in control.**
+## Architecture
 
-## Memory Architecture
-
+```mermaid
 flowchart TB
     U([User Query]) --> R[Memory Retrieval]
 
@@ -24,78 +25,34 @@ flowchart TB
     L --> SEM[Semantic Memory]
     L --> EPI[Episodic Memory]
     L --> PRO[Procedural Memory]
+```
 
-## Memory Types
+## Memory Storage Schema
 
-### 1. Short-Term Memory
-- Maintains recent conversation history.
-- Uses LangGraph checkpointing.
-- Summarizes longer conversations.
-- Retains recent raw messages after summarization.
+All long-term memory types are stored in a single SQLite table: `memories`.
 
-### 2. Semantic Memory
-- Stores user preferences and important facts.
-- Supports updating existing memories.
-- Retrieves relevant information for future responses.
+| Memory Type | Key                   | Content                                |
+| ----------- | --------------------- | -------------------------------------- |
+| Semantic    | `preferred_language`  | User prefers English                   |
+| Semantic    | `preferred_framework` | User prefers FastAPI                   |
+| Episodic    | `NULL`                | Asked about a previous transaction     |
+| Episodic    | `NULL`                | Asked about account statement          |
+| Procedural  | `response_style`      | Keep responses short and simple        |
+| Procedural  | `banking_safety`      | Never disclose another customer's data |
 
-### 3. Episodic Memory
-- Stores relevant past interactions.
-- Uses similarity-based deduplication.
-- Supports relevance and recency-based retrieval.
+**Storage design:**
 
-### 4. Procedural Memory
-- Stores reusable instructions and behavioral rules.
-- Supports keyed updates.
-- Includes banking safety rules and agent guidelines.
+- Semantic: key-based upsert.
+- Episodic: individual records with timestamps and duplicate detection.
+- Procedural: key-based upsert.
+- Every record is scoped by `user_id`.
 
-## Memory Management
+## SQLite Table
 
-The memory system supports:
+`memories` stores:
 
-- Create and retrieve memories.
-- Update existing preferences.
-- Deduplicate similar episodic memories.
-- Forget stored user memories.
-- Reject sensitive information.
-- Maintain user-level data isolation.
-- Track processed conversations to prevent duplicate extraction.
-
-## Storage Configuration
-
-| Database | Responsibility |
-|---|---|
-| `memory_v2.db` | Long-term memory (configured through environment variables) |
-| `checkpoints.db` | LangGraph short-term conversation state |
-
-Configuration is managed through `memory/config.py` and environment variables.
-
-## Retrieval and Maintenance
-
-- Relevance, recency, and importance-based scoring.
-- Configurable memory limits.
-- Episodic memory expiration.
-- Soft deletion and retention policies.
-- Conversation summarization and checkpointing.
-
-## Testing
-
-The memory test suite verifies:
-
-- Memory creation and retrieval.
-- User isolation.
-- Semantic and procedural memory updates.
-- Episodic deduplication.
-- Sensitive-memory rejection.
-- Extraction checkpointing and idempotency.
-- Retrieval relevance.
-- User-specific memory deletion.
-
-**Latest verification:** 8 memory tests passed.
+`id`, `user_id`, `type`, `key`, `content`, `tags`, `importance`, `confidence`, `source`, `status`, `supersedes`, `created_at`, `updated_at`, `last_accessed`, `access_count`, `expires_at`.
 
 ## Technology Stack
 
 Python · LangGraph · LangChain · Groq · FastAPI · SQLite · Sentence Transformers
-
----
-
-**Building secure AI agents with persistent, user-isolated, and controllable memory.**
