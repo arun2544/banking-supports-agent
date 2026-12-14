@@ -6,7 +6,6 @@ Persistent, user-isolated memory for a secure, multi-agent banking assistant bui
 
 ## Memory Architecture
 
-```mermaid
 flowchart TB
     U([User Query]) --> R[Memory Retrieval]
 
@@ -22,13 +21,9 @@ flowchart TB
     A --> E[Memory Update]
     E --> L
 
-    S --> DB1[(checkpoints.db)]
-    L --> DB2[(memory_v2.db)]
-
     L --> SEM[Semantic Memory]
     L --> EPI[Episodic Memory]
     L --> PRO[Procedural Memory]
-```
 
 ## Memory Types
 
