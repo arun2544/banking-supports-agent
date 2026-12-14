@@ -1,5 +1,4 @@
 
-
 import re
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -140,7 +139,11 @@ def route_after_read_only_guard(state: BankingState):
 # CROSS-CUSTOMER SECURITY GUARD
 # ==================================================
 
-def detect_cross_customer_request(user_id: str, question: str) -> bool:
+def detect_cross_customer_request(
+    user_id: str,
+    question: str,
+) -> bool:
+
     current_customer = DEMO_CUSTOMERS.get(user_id)
 
     if not current_customer:
@@ -149,10 +152,12 @@ def detect_cross_customer_request(user_id: str, question: str) -> bool:
     text = question.lower()
 
     for other_user_id, customer in DEMO_CUSTOMERS.items():
+
         if other_user_id == user_id:
             continue
 
         for alias in customer["aliases"]:
+
             pattern = (
                 r"(?<!\w)"
                 + re.escape(alias.lower())
@@ -166,6 +171,7 @@ def detect_cross_customer_request(user_id: str, question: str) -> bool:
 
 
 def security_guard_node(state: BankingState):
+
     if detect_cross_customer_request(
         state["user_id"],
         state["question"],
@@ -182,6 +188,7 @@ def security_guard_node(state: BankingState):
 
 
 def route_after_security(state: BankingState):
+
     if state.get("agent") == "security":
         return "blocked"
 
@@ -203,6 +210,7 @@ def supervisor_node(state: BankingState):
 # ==================================================
 
 def run_agent(agent, state: BankingState):
+
     from memory import get_agent_memory
 
     trusted_context = BankingContext(
@@ -211,9 +219,16 @@ def run_agent(agent, state: BankingState):
 
     memory_manager = get_agent_memory()
 
-    # Retrieve long-term memory.
+    # Use the same thread ID as the LangGraph checkpointer.
+    current_thread_id = thread_id(
+        state["user_id"],
+        state["session_id"],
+    )
+
+    # Retrieve long-term, knowledge-base and summary memory.
     long_term_context = memory_manager.build_context(
         user_id=state["user_id"],
+        thread_id=current_thread_id,
         query=state["question"],
     )
 
@@ -355,9 +370,15 @@ def chat(
         graph=banking_graph,
     )
 
+    # Same thread ID used by AgentMemory and LangGraph.
+    current_thread_id = thread_id(
+        user_id,
+        session_id,
+    )
+
     config = {
         "configurable": {
-            "thread_id": thread_id(user_id, session_id)
+            "thread_id": current_thread_id
         }
     }
 
@@ -393,7 +414,9 @@ def chat(
         content=question,
         id=f"msg_{uuid4().hex}",
         additional_kwargs={
-            "created_at": turn_time.isoformat(timespec="microseconds")
+            "created_at": turn_time.isoformat(
+                timespec="microseconds"
+            )
         },
     )
 
@@ -403,7 +426,9 @@ def chat(
         content=answer,
         id=f"msg_{uuid4().hex}",
         additional_kwargs={
-            "created_at": assistant_time.isoformat(timespec="microseconds")
+            "created_at": assistant_time.isoformat(
+                timespec="microseconds"
+            )
         },
     )
 

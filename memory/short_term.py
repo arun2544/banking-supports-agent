@@ -1,4 +1,4 @@
-
+﻿
 """Short-term conversational memory using LangGraph and SQLite."""
 
 import sqlite3
@@ -7,7 +7,56 @@ from functools import lru_cache
 from langchain_core.messages import HumanMessage
 
 from .config import cfg
-from .context import summarise_context_window
+def summarise_context_window(content, prior="", llm=None):
+    """Compress conversation context while preserving useful details."""
+    if llm is None:
+        from .manager import get_llm
+        llm = get_llm()
+
+    prompt = f"""
+Compress this banking assistant conversation faithfully.
+
+Preserve:
+- User's goal and constraints
+- Topics already answered
+- Important non-sensitive entities
+- Unresolved questions and pending actions
+- Stable user preferences
+
+Never include account/card numbers, balances, transaction amounts,
+OTP, PIN, passwords, or other sensitive identifiers.
+
+Previous summary:
+{prior or "(none)"}
+
+Conversation:
+{str(content)[:6000]}
+
+Return JSON with exactly two fields:
+{{"summary": "...", "description": "..."}}
+"""
+    from langchain_core.messages import HumanMessage, SystemMessage
+
+    response = llm.invoke([
+        SystemMessage(content="You compress chat context faithfully."),
+        HumanMessage(content=prompt),
+    ])
+    text = response.content.strip()
+
+    try:
+        start = text.index("{")
+        end = text.rindex("}") + 1
+        result = json.loads(text[start:end])
+        summary = str(result.get("summary", "")).strip()
+        description = str(result.get("description", "")).strip()
+    except (ValueError, json.JSONDecodeError):
+        summary = text
+        description = ""
+
+    return {
+        "summary": summary,
+        "description": description or " ".join(summary.split()[:12]),
+    }
 
 
 def thread_id(user_id: str, session_id: str) -> str:
@@ -149,3 +198,4 @@ def save_turn(
             "history": recent_messages,
         },
     )
+
