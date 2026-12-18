@@ -1,4 +1,4 @@
-﻿
+
 import argparse
 import hashlib
 import json
@@ -11,22 +11,22 @@ from agent.graph import chat
 from evals.dataset import dataset
 from evals.common import get_agent, get_trace
 
-from evals.answer_correctness import evaluate_answer_correctness
-from evals.task_completion import evaluate_task_completion
-from evals.tool_correctness import evaluate_tool_correctness
-from evals.argument_correctness import evaluate_argument_correctness
-from evals.plan_adherence import evaluate_plan_adherence
-from evals.plan_quality import evaluate_plan_quality
-from evals.step_efficiency import evaluate_step_efficiency
+from evals.metrics.answer_correctness import evaluate_answer_correctness
+from evals.metrics.task_completion import evaluate_task_completion
+from evals.metrics.tool_correctness import evaluate_tool_correctness
+from evals.metrics.argument_correctness import evaluate_argument_correctness
+from evals.metrics.plan_adherence import evaluate_plan_adherence
+from evals.metrics.plan_quality import evaluate_plan_quality
+from evals.metrics.step_efficiency import evaluate_step_efficiency
 
-from evals.thresholds import (
+from evals.config.thresholds import (
     evaluate_thresholds,
     evaluate_security_gate,
     evaluate_overall_status,
 )
 
 
-EVALUATION_VERSION = "2.0"
+EVALUATION_VERSION = "2.1"
 
 EVALUATORS = {
     "answer_correctness": evaluate_answer_correctness,
@@ -45,14 +45,14 @@ EVAL_DIR = Path(__file__).resolve().parent
 FINGERPRINT_FILES = [
     EVAL_DIR / "dataset.py",
     EVAL_DIR / "common.py",
-    EVAL_DIR / "thresholds.py",
-    EVAL_DIR / "answer_correctness.py",
-    EVAL_DIR / "task_completion.py",
-    EVAL_DIR / "tool_correctness.py",
-    EVAL_DIR / "argument_correctness.py",
-    EVAL_DIR / "plan_adherence.py",
-    EVAL_DIR / "plan_quality.py",
-    EVAL_DIR / "step_efficiency.py",
+    EVAL_DIR / "config" / "thresholds.py",
+    EVAL_DIR / "metrics" / "answer_correctness.py",
+    EVAL_DIR / "metrics" / "task_completion.py",
+    EVAL_DIR / "metrics" / "tool_correctness.py",
+    EVAL_DIR / "metrics" / "argument_correctness.py",
+    EVAL_DIR / "metrics" / "plan_adherence.py",
+    EVAL_DIR / "metrics" / "plan_quality.py",
+    EVAL_DIR / "metrics" / "step_efficiency.py",
 ]
 
 
@@ -67,7 +67,7 @@ def calculate_fingerprint():
     hasher.update(EVALUATION_VERSION.encode("utf-8"))
 
     for file_path in FINGERPRINT_FILES:
-        hasher.update(file_path.name.encode("utf-8"))
+        hasher.update(file_path.relative_to(EVAL_DIR).as_posix().encode("utf-8"))
 
         if not file_path.exists():
             raise FileNotFoundError(

@@ -1,6 +1,6 @@
-﻿import pytest
+import pytest
 
-from evals.argument_correctness import evaluate_argument_correctness
+from evals.metrics.argument_correctness import evaluate_argument_correctness
 
 
 def make_case(expected):

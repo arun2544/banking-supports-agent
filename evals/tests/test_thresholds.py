@@ -1,5 +1,5 @@
 
-from evals.thresholds import (
+from evals.config.thresholds import (
     evaluate_thresholds,
     evaluate_security_gate,
     evaluate_overall_status,
