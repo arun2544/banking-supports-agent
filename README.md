@@ -20,36 +20,34 @@ The system uses specialized AI agents to answer account, transaction, and custom
 ## Architecture
 
 ```mermaid
+
 flowchart TB
-    U("👤 User") --> API["FastAPI Backend"]
-    API --> AUTH["JWT Authentication"]
+    U("👤 User") --> API["FastAPI"]
+    API --> AUTH["JWT Auth"]
+    AUTH --> GUARD["Security Guardrails"]
 
-    AUTH --> GUARD
+    GUARD --> SUP["Supervisor"]
 
-    GUARD["Security Guardrails"]
-    GUARD --> SUP["Supervisor Agent"]
+    SUP --> ACC["Accounts"]
+    SUP --> TXN["Transactions"]
+    SUP --> SUPPORT["Support"]
 
-    SUP --> ACC["Accounts Agent"]
-    SUP --> TXN["Transactions Agent"]
-    SUP --> SUPPORT["Support Agent"]
-
-    ACC --> TOOLS["Read-Only Banking Tools"]
+    ACC --> TOOLS["Banking Tools"]
     TXN --> TOOLS
     SUPPORT --> TOOLS
 
-    MEM["Memory Retrieval<br/>(Conversation History + Relevant Long-Term Memories)"] <--> SUP
+    MEM["Memory Retrieval<br/>Conversation + Long-Term Memory"] <--> SUP
 
-    TOOLS --> DB[("Banking SQLite Database")]
-
+    TOOLS --> DB[("Banking DB")]
     SUP --> RESP["Final Response"]
     RESP --> U
 
-    classDef entry fill:#dcebcf,stroke:#829b70,color:#222,stroke-width:1.5px
-    classDef orchestration fill:#83a9df,stroke:#527cad,color:#222,stroke-width:1.5px
-    classDef agent fill:#d9ccff,stroke:#9471d0,color:#222,stroke-width:1.5px
-    classDef security fill:#efa1a1,stroke:#c66c6c,color:#222,stroke-width:1.5px
-    classDef memory fill:#ffc247,stroke:#b88619,color:#222,stroke-width:1.5px
-    classDef storage fill:#e1e1e1,stroke:#888,color:#222,stroke-width:1.5px
+    classDef entry fill:#dcebcf,stroke:#829b70,color:#222
+    classDef orchestration fill:#83a9df,stroke:#527cad,color:#222
+    classDef agent fill:#d9ccff,stroke:#9471d0,color:#222
+    classDef security fill:#efa1a1,stroke:#c66c6c,color:#222
+    classDef memory fill:#ffc247,stroke:#b88619,color:#222
+    classDef storage fill:#e1e1e1,stroke:#888,color:#222
 
     class U,API,AUTH,RESP entry
     class SUP orchestration
@@ -57,6 +55,7 @@ flowchart TB
     class GUARD security
     class MEM memory
     class TOOLS,DB storage
+
 ```
 
 ## Multi-Agent Workflow
