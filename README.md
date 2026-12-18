@@ -37,7 +37,7 @@ flowchart TB
     TXN --> TOOLS
     SUPPORT --> TOOLS
 
-    MEM["Memory Retrieval<br/>Conversation History + Relevant Long-Term Memories"] <--> SUP
+    MEM["Memory Retrieval<br/>(Conversation History + Relevant Long-Term Memories)"] <--> SUP
 
     TOOLS --> DB[("Banking SQLite Database")]
 
