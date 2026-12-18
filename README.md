@@ -7,7 +7,7 @@ The system uses specialized AI agents to answer account, transaction, and custom
 ## Key Features
 
 - **Multi-Agent Architecture:** Separate agents for accounts, transactions, and customer support.
-- **Supervisor Routing:** LangGraph routes user queries to the appropriate specialist.
+- **Supervisor Routing:** Routes user queries to the appropriate specialist agent.
 - **Short-Term Memory:** Maintains conversation history and summaries across conversation threads.
 - **Long-Term Memory Retrieval:** Retrieves relevant user preferences, significant events, approved procedures, and support knowledge.
 - **Memory Management:** Stores and retrieves useful information using a dedicated memory architecture.
@@ -23,11 +23,10 @@ The system uses specialized AI agents to answer account, transaction, and custom
 flowchart TB
     U("👤 User") --> API["FastAPI Backend"]
     API --> AUTH["JWT Authentication"]
-    AUTH --> GRAPH["LangGraph Workflow"]
 
-    GRAPH <--> MEM["Memory Retrieval<br/>Conversation History + Relevant Long-Term Memories"]
+    AUTH --> GUARD
 
-    GRAPH --> GUARD["Security Guardrails"]
+    GUARD["Security Guardrails"]
     GUARD --> SUP["Supervisor Agent"]
 
     SUP --> ACC["Accounts Agent"]
@@ -38,23 +37,25 @@ flowchart TB
     TXN --> TOOLS
     SUPPORT --> TOOLS
 
+    MEM["Memory Retrieval<br/>Conversation History + Relevant Long-Term Memories"] <--> SUP
+
     TOOLS --> DB[("Banking SQLite Database")]
 
     SUP --> RESP["Final Response"]
     RESP --> U
 
     classDef entry fill:#dcebcf,stroke:#829b70,color:#222,stroke-width:1.5px
-    classDef routing fill:#ffc247,stroke:#b88619,color:#222,stroke-width:1.5px
-    classDef orchestration fill:#83a9df,stroke:#527cad,color:#111,stroke-width:1.5px
+    classDef orchestration fill:#83a9df,stroke:#527cad,color:#222,stroke-width:1.5px
     classDef agent fill:#d9ccff,stroke:#9471d0,color:#222,stroke-width:1.5px
     classDef security fill:#efa1a1,stroke:#c66c6c,color:#222,stroke-width:1.5px
+    classDef memory fill:#ffc247,stroke:#b88619,color:#222,stroke-width:1.5px
     classDef storage fill:#e1e1e1,stroke:#888,color:#222,stroke-width:1.5px
 
     class U,API,AUTH,RESP entry
-    class GRAPH,SUP orchestration
+    class SUP orchestration
     class ACC,TXN,SUPPORT agent
-    class MEM routing
     class GUARD security
+    class MEM memory
     class TOOLS,DB storage
 ```
 
@@ -62,7 +63,7 @@ flowchart TB
 
 1. The user sends a request through the FastAPI backend.
 2. JWT authentication identifies the user.
-3. LangGraph retrieves relevant conversation history and long-term memory.
+3. Relevant conversation history and long-term memories are retrieved.
 4. Security guardrails validate the request and enforce access restrictions.
 5. The supervisor routes the query to the appropriate specialist agent.
 6. The specialist uses read-only banking tools to retrieve information.
@@ -206,105 +207,4 @@ banking-supports-agent/
 └── README.md
 ```
 
-## Setup and Installation
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/arun2544/banking-supports-agent.git
-cd banking-supports-agent
-```
-
-### 2. Create a virtual environment
-
-```bash
-python -m venv .venv
-```
-
-Activate on Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Configure environment variables
-
-Create a `.env` file using `.env.example`.
-
-```env
-GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=openai/gpt-oss-20b
-
-DATABASE_URL=sqlite:///./banking.db
-JWT_SECRET=your_secure_secret_key
-
-BANKING_MEMORY_DB_PATH=memory_v2.db
-```
-
-Keep your `.env` private and never commit it to Git.
-
-### 5. Run the application
-
-```powershell
-python -m uvicorn backend.main:app --reload --port 8001
-```
-
-## Application URLs
-
-| Service | URL |
-|---|---|
-| Frontend | http://127.0.0.1:8001/ |
-| API Documentation | http://127.0.0.1:8001/docs |
-| Health Check | http://127.0.0.1:8001/health |
-
-## Testing
-
-Run memory architecture tests:
-
-```powershell
-python -m pytest tests/test_memory_core.py -v
-```
-
-Run the complete test suite:
-
-```powershell
-python -m pytest -v
-```
-
-Run agent evaluations:
-
-```powershell
-python -m evals.run_evals
-```
-
-Some agent and workflow tests make live requests to Groq and require a valid API key and available API quota.
-
-## Security and Limitations
-
-- Users can access only their own banking information.
-- JWT authentication protects API endpoints.
-- Banking operations are strictly read-only.
-- Transfers, withdrawals, deposits, bill payments, and account modifications are not supported.
-- Memory extraction validates candidate information before storage.
-- Sensitive information is filtered from persistent memory.
-- Procedural memory is restricted to approved support guidance.
-- The application uses sample banking data for demonstration purposes.
-- LLM responses depend on external API availability and quota.
-
-## Future Improvements
-
-- Add more comprehensive automated memory evaluation.
-- Improve semantic retrieval with embedding-based similarity.
-- Add memory lifecycle policies and retention controls.
-- Expand security and adversarial testing.
-- Improve observability for memory extraction and retrieval.
-
----
-
-**Built to explore secure multi-agent AI systems, persistent memory, and banking-specific guardrails.**
+##
