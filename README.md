@@ -2,19 +2,18 @@
 
 A secure, read-only banking support assistant built with **LangGraph, LangChain, Groq, FastAPI, and SQLite**.
 
-The system uses specialized AI agents to answer account, transaction, and customer-support questions. It combines persistent conversation memory, user-scoped long-term memory, JWT authentication, and security guardrails.
+The system uses specialized AI agents to answer account, transaction, and customer-support questions. It combines persistent conversation memory, user-scoped long-term memory retrieval, JWT authentication, and security guardrails.
 
 ## Key Features
 
 - **Multi-Agent Architecture:** Separate agents for accounts, transactions, and customer support.
 - **Supervisor Routing:** LangGraph routes user queries to the appropriate specialist.
-- **Short-Term Memory:** Maintains conversation history and summaries across a conversation thread.
-- **Long-Term Memory:** Stores relevant preferences, significant events, approved procedures, and support knowledge.
-- **Memory Extraction:** Extracts and validates useful information from user messages before storing it.
-- **Memory Retrieval:** Retrieves relevant memories using user identity and the current query.
+- **Short-Term Memory:** Maintains conversation history and summaries across conversation threads.
+- **Long-Term Memory Retrieval:** Retrieves relevant user preferences, significant events, approved procedures, and support knowledge.
+- **Memory Management:** Stores and retrieves useful information using a dedicated memory architecture.
 - **JWT Authentication:** Protects API access with token-based authentication.
 - **Security Guardrails:** Prevents cross-user data access and unsupported banking operations.
-- **Read-Only Banking:** Retrieves banking information without changing account data.
+- **Read-Only Banking:** Retrieves banking information without modifying account data.
 - **Suspicious Transaction Detection:** Identifies potentially suspicious transactions.
 - **REST API:** Exposes application functionality through FastAPI.
 
@@ -22,91 +21,85 @@ The system uses specialized AI agents to answer account, transaction, and custom
 
 ```mermaid
 flowchart TB
-    U([User]) --> API[FastAPI]
-    API --> AUTH[JWT Authentication]
-    AUTH --> GRAPH[LangGraph Workflow]
+    U("👤 User") --> API["FastAPI Backend"]
+    API --> AUTH["JWT Authentication"]
+    AUTH --> GRAPH["LangGraph Workflow"]
 
-    GRAPH <--> MEM[Memory Layer]
-    GRAPH --> GUARD[Security Guardrails]
-    GUARD --> SUP[Supervisor Agent]
+    GRAPH <--> MEM["Memory Retrieval<br/>Conversation History + Relevant Long-Term Memories"]
 
-    SUP --> ACC[Accounts Agent]
-    SUP --> TXN[Transactions Agent]
-    SUP --> SUPPORT[Support Agent]
+    GRAPH --> GUARD["Security Guardrails"]
+    GUARD --> SUP["Supervisor Agent"]
 
-    ACC --> TOOLS[Banking Tools]
+    SUP --> ACC["Accounts Agent"]
+    SUP --> TXN["Transactions Agent"]
+    SUP --> SUPPORT["Support Agent"]
+
+    ACC --> TOOLS["Read-Only Banking Tools"]
     TXN --> TOOLS
     SUPPORT --> TOOLS
-    TOOLS --> BANKDB[(Banking SQLite Database)]
 
-    subgraph Memory
-        STM[Short-Term Memory]
-        LTM[Long-Term Memory]
-        STM --> CHECKPOINT[(SQLite Checkpointer)]
-        LTM --> MEMDB[(Memory SQLite Database)]
-    end
+    TOOLS --> DB[("Banking SQLite Database")]
 
-    MEM --> STM
-    MEM --> LTM
+    SUP --> RESP["Final Response"]
+    RESP --> U
+
+    classDef entry fill:#dcebcf,stroke:#829b70,color:#222,stroke-width:1.5px
+    classDef routing fill:#ffc247,stroke:#b88619,color:#222,stroke-width:1.5px
+    classDef orchestration fill:#83a9df,stroke:#527cad,color:#111,stroke-width:1.5px
+    classDef agent fill:#d9ccff,stroke:#9471d0,color:#222,stroke-width:1.5px
+    classDef security fill:#efa1a1,stroke:#c66c6c,color:#222,stroke-width:1.5px
+    classDef storage fill:#e1e1e1,stroke:#888,color:#222,stroke-width:1.5px
+
+    class U,API,AUTH,RESP entry
+    class GRAPH,SUP orchestration
+    class ACC,TXN,SUPPORT agent
+    class MEM routing
+    class GUARD security
+    class TOOLS,DB storage
 ```
 
 ## Multi-Agent Workflow
 
 1. The user sends a request through the FastAPI backend.
 2. JWT authentication identifies the user.
-3. The LangGraph workflow retrieves relevant conversation and long-term memory.
+3. LangGraph retrieves relevant conversation history and long-term memory.
 4. Security guardrails validate the request and enforce access restrictions.
-5. The supervisor routes the request to a specialist agent.
+5. The supervisor routes the query to the appropriate specialist agent.
 6. The specialist uses read-only banking tools to retrieve information.
-7. The response is returned to the user.
-8. Relevant user messages are processed for memory extraction.
+7. The final response is returned to the user.
+8. Relevant interactions can be processed for future memory storage.
 
 ### Specialist Agents
 
 | Agent | Responsibility |
 |---|---|
+| Supervisor | Selects the appropriate specialist |
 | Accounts Agent | Account details and balances |
 | Transactions Agent | Transaction history and suspicious transactions |
 | Support Agent | Banking support and customer queries |
-| Supervisor | Selects the appropriate specialist |
 
 ## Memory Architecture
 
-The project uses a separate memory architecture under `memory_core/`, integrated through the `memory/agent_memory.py` facade.
+The project uses a dedicated memory architecture under `memory_core/`, integrated through the `memory/agent_memory.py` facade.
 
 ### Memory Types
 
 | Memory Type | Purpose | Example |
 |---|---|---|
-| Short-Term | Current conversation history and summaries | Recent messages in a conversation |
-| Semantic | Stable user preferences | Preferred language or response style |
-| Episodic | Significant banking and security events | Lost debit card or suspected fraud |
+| Short-Term | Current conversation history and summaries | Recent messages |
+| Semantic | Stable user preferences | Preferred language |
+| Episodic | Significant interaction and security events | Lost debit card or suspected fraud |
 | Procedural | Approved support procedures | Steps for reporting a lost card |
 | Knowledge | Banking support reference information | Lost-card support guidance |
 
-### Memory Processing Flow
+### Memory Processing
 
-```mermaid
-flowchart TD
-    MSG[User Message] --> EX[Memory Extractor]
-    EX --> VALID[Validation and Safety Checks]
-
-    VALID --> SEM[Semantic Memory]
-    VALID --> EPI[Episodic Memory]
-
-    SEM --> DB[(Memory SQLite Database)]
-    EPI --> DB
-
-    QUERY[Current User Query] --> RET[Memory Retriever]
-    DB --> RET
-
-    PROC[Approved Procedures] --> RET
-    KB[Knowledge Base] --> RET
-    STM[Short-Term Context] --> RET
-
-    RET --> CTX[Retrieved Context]
-    CTX --> AGENT[Banking Agent]
-```
+- Relevant information is extracted from user interactions.
+- Candidate memories are validated before storage.
+- Semantic and episodic memories are stored in SQLite.
+- Approved procedures and support knowledge are available for retrieval.
+- Relevant memories are retrieved based on the authenticated user and current query.
+- Retrieved context is provided to the agent to support more relevant responses.
 
 ### Memory Components
 
@@ -126,36 +119,36 @@ memory_core/
 | Module | Responsibility |
 |---|---|
 | `db.py` | SQLite database initialization, tables, and transactions |
-| `manager.py` | Central interface for memory storage and retrieval operations |
-| `short_term.py` | Short-term context support |
+| `manager.py` | Central interface for memory operations |
+| `short_term.py` | Short-term conversation context |
 | `semantic.py` | User preference storage |
 | `episodic.py` | Significant interaction and event storage |
 | `procedural.py` | Approved support procedure storage |
-| `extractor.py` | Structured extraction and validation of memory candidates |
+| `extractor.py` | Structured memory extraction and validation |
 | `retriever.py` | Retrieves relevant memories and builds context |
 
 ### Memory Safety
 
-- Semantic memory uses an explicit allowlist of supported preference fields.
+- Semantic memory uses an allowlist of supported preference fields.
 - Sensitive information is filtered before storage.
 - Episodic memory is restricted to significant banking and security events.
 - Procedural memory writes require approval.
 - Memory retrieval is scoped to the authenticated user where applicable.
 - Retrieved memories and knowledge are treated as reference data, not system instructions.
 - Retrieved memory is not treated as a source of current balances or live transaction facts.
-- Extraction logs help prevent duplicate processing of the same message.
+- Extraction logs help prevent duplicate processing.
 
-### Database Separation
+## Database Separation
 
-The project keeps banking data, conversation checkpoints, and the new long-term memory database separate.
+The project maintains separate storage for banking data, conversation checkpoints, and long-term memory.
 
 | Database | Purpose |
 |---|---|
 | `banking.db` | Banking demonstration data |
 | Checkpoint database | LangGraph conversation state |
-| `memory_v2.db` | New long-term memory architecture |
+| `memory_v2.db` | Long-term memory storage |
 
-The `BANKING_MEMORY_DB_PATH` environment variable configures the long-term memory database. Keeping it separate protects the existing banking and checkpoint data.
+The `BANKING_MEMORY_DB_PATH` environment variable configures the long-term memory database.
 
 ## Tech Stack
 
@@ -207,7 +200,6 @@ banking-supports-agent/
 ├── frontend/
 ├── evals/
 ├── tests/
-│   └── test_memory_core.py
 │
 ├── .env.example
 ├── requirements.txt
@@ -229,7 +221,7 @@ cd banking-supports-agent
 python -m venv .venv
 ```
 
-Activate it on Windows PowerShell:
+Activate on Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
@@ -245,8 +237,6 @@ pip install -r requirements.txt
 
 Create a `.env` file using `.env.example`.
 
-Configure the required values:
-
 ```env
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=openai/gpt-oss-20b
@@ -257,7 +247,7 @@ JWT_SECRET=your_secure_secret_key
 BANKING_MEMORY_DB_PATH=memory_v2.db
 ```
 
-Use your own API key and a strong secret key. Keep `.env` private and never commit it to Git.
+Keep your `.env` private and never commit it to Git.
 
 ### 5. Run the application
 
@@ -275,25 +265,25 @@ python -m uvicorn backend.main:app --reload --port 8001
 
 ## Testing
 
-### Run memory architecture tests
+Run memory architecture tests:
 
 ```powershell
 python -m pytest tests/test_memory_core.py -v
 ```
 
-### Run the complete test suite
+Run the complete test suite:
 
 ```powershell
 python -m pytest -v
 ```
 
-Some agent and workflow tests make live requests to Groq. They require a valid API key and available API quota.
-
-### Run agent evaluations
+Run agent evaluations:
 
 ```powershell
 python -m evals.run_evals
 ```
+
+Some agent and workflow tests make live requests to Groq and require a valid API key and available API quota.
 
 ## Security and Limitations
 
@@ -305,7 +295,7 @@ python -m evals.run_evals
 - Sensitive information is filtered from persistent memory.
 - Procedural memory is restricted to approved support guidance.
 - The application uses sample banking data for demonstration purposes.
-- LLM responses may depend on external API availability and quota.
+- LLM responses depend on external API availability and quota.
 
 ## Future Improvements
 
